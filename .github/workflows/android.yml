@@ -20,11 +20,11 @@ jobs:
           gradle-version: '8.7'
       - name: Build APK
         run: gradle -p android assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk basel-hisabat.apk
+      - run: cp android/app/build/outputs/apk/debug/app-debug.apk bayya3.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: تطبيق حسابات باسل - أندرويد
-          body: نزّل ملف basel-hisabat.apk على جهاز الكاشير وثبّته.
-          files: basel-hisabat.apk
+          name: بيّاع - تطبيق أندرويد
+          body: نزّل ملف bayya3.apk على جهاز الكاشير وثبّته.
+          files: bayya3.apk
           make_latest: true
