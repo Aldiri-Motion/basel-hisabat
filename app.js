@@ -165,7 +165,6 @@ const BOTTOM = [['home', 'الحسابات', 'chart'], ['sales', 'البيع', '
 const TITLE = Object.fromEntries(NAV.flatMap(x => x.items.map(([k, n]) => [k, n])));
 function navMark() {
   document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
-  const mb = $('#bMore'); if (mb) mb.classList.toggle('on', !BOTTOM.some(([k]) => k === S.tab));
   const t = $('#ptitle'); if (t) t.textContent = TITLE[S.tab] || '';
 }
 function moreSheet() {
@@ -230,16 +229,17 @@ async function render() {
       ${NAV.map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
-      <div class="abar"><div class="logo">${esc((S.set.business_name || 'م').trim()[0])}</div><div style="flex:1;min-width:0"><small class="muted bname">${esc(S.set.business_name)}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div></div>
+      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="logo">${esc((S.set.business_name || 'م').trim()[0])}</div><div style="flex:1;min-width:0"><small class="muted bname">${esc(S.set.business_name)}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div></div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
       ${S.shops.length > 1 ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
       <div id="panel"></div>
     </main></div>
-    <nav class="bnav" aria-label="الأقسام">${BOTTOM.map(([k, n, i]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}<button id="bMore" class="${BOTTOM.some(([k]) => k === S.tab) ? '' : 'on'}">${ic('more')}<span>المزيد</span></button></nav>
-    <div class="sheet-bg" id="sheet"></div>`;
+    <div class="side-bg" id="sideBg"></div>`;
   if (root.querySelector('.shops')) root.querySelector('.shops').onclick = e => { const b = e.target.closest('[data-sh]'); if (b) { S.shop = b.dataset.sh; S.ticket = []; S.dayQty = {}; try { localStorage.setItem('shop_sel', S.shop); } catch (x) {} render(); } };
-  root.querySelectorAll('.side, .bnav').forEach(n => n.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) go(b.dataset.t); }));
-  $('#bMore').onclick = moreSheet;
+  const side = root.querySelector('.side'), sbg = $('#sideBg');
+  const drawer = on => { side.classList.toggle('open', on); sbg.classList.toggle('open', on); document.body.style.overflow = on ? 'hidden' : ''; };
+  side.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { drawer(false); go(b.dataset.t); } });
+  $('#menuB').onclick = () => drawer(true); sbg.onclick = () => drawer(false);
   if ($('#out')) $('#out').onclick = async () => { await DB.logout(); render(); };
   if ($('#rst')) $('#rst').onclick = async () => { if (await ask('بدك ترجّع الأمثلة من الأول؟ كل إشي ضفته رح ينمسح')) { DB.resetDemo(); S.ticket = []; S.shop = null; await refresh(); render(); } };
   await loadData();
@@ -489,6 +489,46 @@ async function scan(onCode) {
     tick();
   } catch (e) { close(); toast('ما قدرنا نفتح الكاميرا'); }
 }
+/* ===== طابعة جهاز الكاشير المحمول (Sunmi) =====
+   جوا تطبيق الأندرويد بيكون في window.SunmiPOS، فبنرسم الفاتورة كصورة (عشان العربي يطلع صح) ونبعتها للطابعة */
+const POS = () => (window.SunmiPOS && typeof window.SunmiPOS.printImage === 'function') ? window.SunmiPOS : null;
+function receiptImage(r) {
+  const W = 384, P = 10, cv = document.createElement('canvas'); cv.width = W; cv.height = 4000;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, cv.height); c.fillStyle = '#000'; c.direction = 'rtl';
+  const F = (s, w = 500) => `${w} ${s}px Tajawal, "Segoe UI", Tahoma, sans-serif`;
+  let y = 8;
+  const line = () => { y += 6; c.fillRect(P, y, W - 2 * P, 2); y += 10; };
+  const dash = () => { y += 4; for (let x = P; x < W - P; x += 10) c.fillRect(x, y, 6, 1.5); y += 10; };
+  const center = (t, s, w) => { c.font = F(s, w); c.textAlign = 'center'; c.fillText(t, W / 2, y + s); y += s + 8; };
+  const wrap = (t, maxW) => { const out = []; let cur = ''; for (const wd of String(t).split(' ')) { const tr = cur ? cur + ' ' + wd : wd; if (c.measureText(tr).width > maxW && cur) { out.push(cur); cur = wd; } else cur = tr; } if (cur) out.push(cur); return out; };
+  const pair = (l, rr, s = 22, w = 500) => { c.font = F(s, w); c.textAlign = 'left'; const rw = c.measureText(rr).width; c.fillText(rr, P, y + s); c.textAlign = 'right'; const L = wrap(l, W - 2 * P - rw - 12); L.forEach((t, i) => { c.fillText(t, W - P, y + s); if (i < L.length - 1) y += s + 4; }); y += s + 8; };
+  center(r.title || '', 30, 800);
+  if (r.sub) center(r.sub, 20, 500);
+  line();
+  (r.meta || []).forEach(([a, b]) => pair(a, b, 20));
+  if ((r.meta || []).length) dash();
+  (r.items || []).forEach(it => { pair(it[0], it[2], 23, 700); c.font = F(19); c.textAlign = 'right'; c.fillText(it[1], W - P, y + 19); y += 19 + 10; });
+  if ((r.items || []).length) line();
+  (r.totals || []).forEach(([a, b, big]) => pair(a, b, big ? 28 : 22, big ? 800 : 500));
+  if (r.foot) { dash(); center(r.foot, 19, 500); }
+  y += 10;
+  const out = document.createElement('canvas'); out.width = W; out.height = Math.ceil(y);
+  out.getContext('2d').drawImage(cv, 0, 0);
+  return out.toDataURL('image/png').split(',')[1];
+}
+async function posPrint(r) {
+  const p = POS(); if (!p) return false;
+  try { await document.fonts.ready; } catch (e) {}
+  try { const ok = p.printImage(receiptImage(r)); if (ok === false) { toast('الطابعة مش جاهزة، جرّب كمان مرة'); return true; } toast('عم يطبع…'); }
+  catch (e) { toast('صار خطأ بالطباعة: ' + e.message); }
+  return true;
+}
+function invoiceReceipt(o) {
+  const per = o.items.map(i => [i.name, `${fq(i.qty)} ${i.unit || ''} × ${money(i.price)}`, money(i.price * i.qty)]);
+  const t = []; if (+o.discount) t.push(['خصم', '- ' + money(o.discount)]); t.push(['المجموع', money(o.total), true]);
+  if (o.pay_method === 'debt') t.push(['الدفع', 'على الحساب']);
+  return { title: S.set.business_name || '', sub: shopName(o.shop_id), meta: [['فاتورة', '#' + o.number], ['التاريخ', fdate(o.created_at)], ...(o.customer_name ? [['الزبون', o.customer_name]] : [])], items: per, totals: t, foot: o.status === 'cancelled' ? 'فاتورة ملغية' : 'شكرًا لزيارتكم' };
+}
 function invoice(o) {
   const msg = `فاتورة #${o.number} - ${shopName(o.shop_id)}\n` + o.items.map(i => `• ${i.name} × ${fq(i.qty)} = ${money(i.price * i.qty)}`).join('\n') + (+o.discount ? `\nخصم: ${money(o.discount)}` : '') + `\nالمجموع: ${money(o.total)}`;
   open(`<div class="inv"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:14px"><div><h2 style="font-size:22px">${esc(S.set.business_name)}</h2><div style="font-size:14px;color:#555">${esc(shopName(o.shop_id))}</div></div><div style="text-align:left;font-size:14px"><b>فاتورة #${esc(o.number)}</b><br>${esc(fdate(o.created_at))}</div></div>
@@ -498,7 +538,7 @@ function invoice(o) {
     ${+o.discount ? `<tr><td colspan="3">خصم</td><td class="n">- ${esc(money(o.discount))}</td></tr>` : ''}
     <tr><td colspan="3"><b>المجموع</b></td><td class="n"><b>${esc(money(o.total))}</b></td></tr></tbody></table></div>
     <div class="row" style="margin-top:14px"><button class="btn" id="pr">طباعة</button>${o.phone ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(o.phone, msg))}">ابعتها للزبون عالواتس</a>` : ''}</div>`);
-  $('#pr').onclick = () => { try { window.print(); } catch (e) { toast('الطباعة مش متاحة هون'); } };
+  $('#pr').onclick = async () => { if (await posPrint(invoiceReceipt(o))) return; try { window.print(); } catch (e) { toast('الطباعة مش متاحة هون'); } };
 }
 
 /* ----- المدخلات والمخرجات ----- */
