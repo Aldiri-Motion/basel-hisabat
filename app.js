@@ -139,6 +139,74 @@ function newPwForm() {
   };
 }
 
+const ICO = {
+  chart: '<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 12.4a1.5 1.5 0 0 0 1.5 1.1h8.8a1.5 1.5 0 0 0 1.5-1.2L21 7H6"/>',
+  check: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3v3h6V3"/><path d="M9 13l2 2 4-4"/>',
+  box: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  tag: '<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="8" cy="8" r="1.5"/>',
+  truck: '<path d="M1 4h13v11H1zM14 8h4l3 3v4h-7"/><circle cx="5.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
+  folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  coins: '<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3"/>',
+  swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21c0-3-1.8-5.6-4.5-6.6"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  more: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/>'
+};
+const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICO[n]}</svg>`;
+const NAV = [
+  { g: 'كل يوم', items: [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['close', 'جرد اليوم', 'check']] },
+  { g: 'البضاعة', items: [['stock', 'البضاعة (المخزون)', 'box'], ['products', 'الأصناف', 'tag'], ['purch', 'المشتريات', 'truck'], ['cats', 'التصنيفات', 'folder']] },
+  { g: 'الفلوس', items: [['coll', 'التحصيلات', 'coins'], ['cash', 'المدخلات والمخرجات', 'swap'], ['debts', 'الديون', 'users']] },
+  { g: '', items: [['settings', 'الإعدادات', 'gear']] }
+];
+const BOTTOM = [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['stock', 'البضاعة', 'box'], ['close', 'الجرد', 'check']];
+const TITLE = Object.fromEntries(NAV.flatMap(x => x.items.map(([k, n]) => [k, n])));
+function navMark() {
+  document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  const mb = $('#bMore'); if (mb) mb.classList.toggle('on', !BOTTOM.some(([k]) => k === S.tab));
+  const t = $('#ptitle'); if (t) t.textContent = TITLE[S.tab] || '';
+}
+function moreSheet() {
+  const sh = $('#sheet');
+  sh.innerHTML = `<div class="sheet" role="dialog" aria-label="كل الأقسام"><div class="grab"></div>${NAV.map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}<div class="sgrid">${x.items.map(([k, n, i]) => `<button class="sbtn ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`).join('')}${DB.LIVE ? `<hr><button class="sbtn wide" id="out2">${ic('out')}<span>تسجيل خروج</span></button>` : ''}</div>`;
+  sh.classList.add('open');
+  sh.onclick = async e => {
+    const b = e.target.closest('[data-t]');
+    if (b) { sh.classList.remove('open'); go(b.dataset.t); return; }
+    if (e.target.closest('#out2')) { sh.classList.remove('open'); await DB.logout(); render(); return; }
+    if (e.target === sh) sh.classList.remove('open');
+  };
+}
+/* تنقّل سريع بين الأقسام بدون ما نعيد تحميل كل إشي */
+function go(k) {
+  if (!TITLE[k]) return;
+  const same = k === S.tab; S.tab = k; navMark();
+  if (!same) window.scrollTo({ top: 0 });
+  showTab(); bgSync();
+}
+let syncing = false;
+const sig = () => [A.orders, A.entries, A.custs, A.ledger, A.purch].map(a => (a || []).length + ':' + JSON.stringify((a || [])[0] || '').length).join('|') + '|' + S.prods.map(p => p.id + p.stock + p.price).join(',').length;
+async function bgSync() {
+  if (!DB.LIVE || syncing) return; syncing = true;
+  try {
+    const before = sig(); await refresh(); await loadData();
+    const busy = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) || !$('#ov').classList.contains('hide');
+    if (sig() !== before && !busy) showTab(true);
+  } catch (e) {} finally { syncing = false; }
+}
+function showTab(quiet) {
+  const p = $('#panel'); if (!p) return;
+  p.onclick = null; p.onchange = null; p.oninput = null;
+  const needShop = ['sales', 'debts', 'purch', 'products', 'cats'];
+  if (S.shop === 'all' && needShop.includes(S.tab)) {
+    p.innerHTML = `<div class="pick"><h2 style="font-size:22px">هاد القسم لكل محل لحاله</h2><p class="muted">اختار المحل:</p>${S.shops.map(s => `<button class="btn" data-go="${esc(s.id)}" style="min-height:56px;font-size:18px">${esc(s.name)}</button>`).join('')}</div>`;
+    p.onclick = e => { const b = e.target.closest('[data-go]'); if (b) { S.shop = b.dataset.go; render(); } };
+  } else ({ home: pHome, sales: pSales, close: pClose, coll: pColl, cash: pCash, debts: pDebts, purch: pPurch, stock: pStock, products: pProducts, cats: pCats, settings: pSettings })[S.tab]();
+  if (!quiet) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
+}
+
 /* ===================== الواجهة ===================== */
 async function render() {
   const root = $('#root');
@@ -157,24 +225,25 @@ async function render() {
   if (DB.isRecovery && DB.isRecovery()) return newPwForm();
   if (S.shops.length === 1) S.shop = S.shops[0].id;
   else if (!S.shop || (S.shop !== 'all' && !S.shops.some(s => s.id === S.shop))) S.shop = S.shops[0] ? S.shops[0].id : 'all';
-  const T = [['home', 'الحسابات'], ['sales', 'المبيعات'], ['stock', 'البضاعة (المخزون)'], ['close', 'جرد اليوم'], ['coll', 'التحصيلات'], ['cash', 'المدخلات والمخرجات'], ['debts', 'الديون'], ['purch', 'المشتريات'], ['products', 'الأصناف'], ['cats', 'التصنيفات'], ['settings', 'الإعدادات']];
-  root.innerHTML = `<div class="abar"><div class="logo">${esc((S.set.business_name || 'م').trim()[0])}</div><h1>${esc(S.set.business_name)}</h1>${DB.LIVE ? '<button class="btn ghost sm" id="out">خروج</button>' : ''}</div>
-    ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
-    ${S.shops.length > 1 ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
-    <nav class="tabs">${T.map(([k, n]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>
-    <div id="panel"></div>`;
+  root.innerHTML = `<div class="app">
+    <aside class="side"><div class="brand"><div class="logo">${esc((S.set.business_name || 'م').trim()[0])}</div><b>${esc(S.set.business_name)}</b></div>
+      ${NAV.map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
+      ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
+    <main class="main">
+      <div class="abar"><div class="logo">${esc((S.set.business_name || 'م').trim()[0])}</div><div style="flex:1;min-width:0"><small class="muted bname">${esc(S.set.business_name)}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div></div>
+      ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
+      ${S.shops.length > 1 ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
+      <div id="panel"></div>
+    </main></div>
+    <nav class="bnav" aria-label="الأقسام">${BOTTOM.map(([k, n, i]) => `<button data-t="${k}" class="${S.tab === k ? 'on' : ''}">${ic(i)}<span>${n}</span></button>`).join('')}<button id="bMore" class="${BOTTOM.some(([k]) => k === S.tab) ? '' : 'on'}">${ic('more')}<span>المزيد</span></button></nav>
+    <div class="sheet-bg" id="sheet"></div>`;
   if (root.querySelector('.shops')) root.querySelector('.shops').onclick = e => { const b = e.target.closest('[data-sh]'); if (b) { S.shop = b.dataset.sh; S.ticket = []; S.dayQty = {}; try { localStorage.setItem('shop_sel', S.shop); } catch (x) {} render(); } };
-  root.querySelector('.tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { S.tab = b.dataset.t; render(); } };
+  root.querySelectorAll('.side, .bnav').forEach(n => n.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) go(b.dataset.t); }));
+  $('#bMore').onclick = moreSheet;
   if ($('#out')) $('#out').onclick = async () => { await DB.logout(); render(); };
   if ($('#rst')) $('#rst').onclick = async () => { if (await ask('بدك ترجّع الأمثلة من الأول؟ كل إشي ضفته رح ينمسح')) { DB.resetDemo(); S.ticket = []; S.shop = null; await refresh(); render(); } };
   await loadData();
-  const needShop = ['sales', 'debts', 'purch', 'products', 'cats'];
-  if (S.shop === 'all' && needShop.includes(S.tab)) {
-    $('#panel').innerHTML = `<div class="pick"><h2 style="font-size:22px">هاد القسم لكل محل لحاله</h2><p class="muted">اختار المحل:</p>${S.shops.map(s => `<button class="btn" data-go="${esc(s.id)}" style="min-height:56px;font-size:18px">${esc(s.name)}</button>`).join('')}</div>`;
-    $('#panel').onclick = e => { const b = e.target.closest('[data-go]'); if (b) { S.shop = b.dataset.go; render(); } };
-    return;
-  }
-  ({ home: pHome, sales: pSales, close: pClose, coll: pColl, cash: pCash, debts: pDebts, purch: pPurch, stock: pStock, products: pProducts, cats: pCats, settings: pSettings })[S.tab]();
+  showTab();
 }
 async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases'].map(t => DB.all(t))); }
 const periodChips = () => `<div class="chips" style="margin-bottom:14px" id="perC">${PERIODS.map(([k, n]) => `<button class="chip ${S.period === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>`;

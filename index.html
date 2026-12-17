@@ -58,9 +58,6 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .shops button.on{background:linear-gradient(135deg,var(--c),var(--c2));color:#fff;box-shadow:0 3px 10px rgba(152,28,36,.25)}
 @media(max-width:600px){.shops button{font-size:15px}}
 .shops button.all.on{background:var(--c2);color:#fff}
-.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:4px;margin-bottom:18px;border-bottom:1px solid var(--line)}
-.tabs button{flex:none;min-height:44px;padding:0 13px;border:0;background:none;font-weight:700;color:var(--mut);border-bottom:3px solid transparent}
-.tabs button.on{color:var(--c);border-color:var(--c)}
 .demo{background:var(--soft);border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
 .card h2{font-size:18px;margin-bottom:12px}
@@ -142,6 +139,58 @@ table.t td.n,table.t th.n{text-align:left;white-space:nowrap}
 .inv th,.inv td{padding:8px;border-bottom:1px solid #ddd;text-align:right}
 .inv td.n{text-align:left;white-space:nowrap}
 @media print{body *{visibility:hidden}.inv,.inv *{visibility:visible}.inv{position:absolute;inset:0}}
+/* ===== التنقّل الجديد ===== */
+html{-webkit-tap-highlight-color:transparent}
+button,a,input,select{touch-action:manipulation}
+.btn,.chip,.nb,.bnav button,.sbtn{transition:transform .12s ease,background-color .15s ease,box-shadow .15s ease}
+.btn:active,.chip:active,.sbtn:active,.bnav button:active{transform:scale(.96)}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
+.side{position:sticky;top:14px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:12px;max-height:calc(100vh - 28px);overflow:auto}
+.side .brand{display:flex;gap:10px;align-items:center;padding:4px 4px 12px;margin-bottom:4px;border-bottom:1px solid var(--line);font-size:16px}
+.side h3{font-size:12.5px;color:var(--mut);margin:14px 10px 6px;font-weight:700;letter-spacing:.2px}
+.side hr,.sheet hr{border:0;border-top:1px solid var(--line);margin:10px 4px}
+.nb{display:flex;align-items:center;gap:11px;width:100%;min-height:46px;padding:0 12px;margin:2px 0;border:0;border-radius:12px;background:none;color:var(--ink);font:700 15.5px Tajawal,sans-serif;text-align:start;cursor:pointer}
+.nb svg{width:21px;height:21px;flex:none;color:var(--mut)}
+.nb:hover{background:var(--soft)}
+.nb.on{background:linear-gradient(135deg,var(--c),var(--c2));color:#fff;box-shadow:0 4px 12px rgba(152,28,36,.25)}
+.nb.on svg{color:#fff}
+.main{min-width:0}
+.abar .logo{display:none}
+.abar .bname{display:block;font-size:13px;line-height:1.2}
+.abar h1{font-size:26px;line-height:1.25;margin:0}
+#panel.enter{animation:pIn .2s ease-out}
+@keyframes pIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.bnav,.sheet-bg{display:none}
+@media(max-width:860px){
+  .app{display:block}
+  .side{display:none}
+  .adm{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+  .abar{position:sticky;top:0;z-index:30;margin:-14px calc(-1*max(4vw,14px)) 14px;padding:12px max(4vw,14px) 10px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
+  .abar .logo{display:grid;width:40px;height:40px;font-size:18px}
+  .abar h1{font-size:21px}
+  .bnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;bottom:0;left:0;right:0;z-index:40;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-top:1px solid var(--line);box-shadow:0 -6px 20px rgba(0,0,0,.05)}
+  .bnav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;border:0;background:none;color:var(--mut);font:700 12px Tajawal,sans-serif;border-radius:14px;cursor:pointer}
+  .bnav svg{width:24px;height:24px;padding:4px 16px;box-sizing:content-box;border-radius:999px;transition:background-color .2s ease}
+  .bnav button.on{color:var(--c)}
+  .bnav button.on svg{background:color-mix(in srgb,var(--c) 14%,transparent)}
+  .sheet-bg{display:block;position:fixed;inset:0;z-index:45;background:rgba(10,8,14,0);pointer-events:none;transition:background-color .25s ease}
+  .sheet-bg.open{background:rgba(10,8,14,.45);pointer-events:auto}
+  .sheet{position:absolute;left:0;right:0;bottom:0;max-height:85vh;overflow:auto;background:var(--bg);border-radius:24px 24px 0 0;padding:8px 16px calc(20px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1)}
+  .sheet-bg.open .sheet{transform:none}
+  .grab{width:44px;height:5px;border-radius:5px;background:var(--line);margin:4px auto 10px}
+  .sheet h3{font-size:13px;color:var(--mut);margin:12px 4px 8px;font-weight:700}
+  .sgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .sbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:10px 6px;border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:700 13.5px Tajawal,sans-serif;text-align:center;line-height:1.3;cursor:pointer}
+  .sbtn svg{width:26px;height:26px;color:var(--c)}
+  .sbtn.on{background:linear-gradient(135deg,var(--c),var(--c2));color:#fff;border-color:transparent}
+  .sbtn.on svg{color:#fff}
+  .sbtn.wide{flex-direction:row;width:100%;min-height:52px}
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+  #inst{bottom:calc(84px + env(safe-area-inset-bottom))!important}
+  .ov{align-items:flex-end;padding:0}
+  .mod{width:100%;max-height:92vh;border-radius:24px 24px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom));animation:up .25s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translateY(40px);opacity:.4}}
+}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>
