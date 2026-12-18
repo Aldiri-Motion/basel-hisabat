@@ -168,7 +168,7 @@ const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const NAV = [
   { g: 'كل يوم', items: [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['close', 'جرد اليوم', 'check'], ['reports', 'التقارير', 'bars']] },
   { g: 'البضاعة', items: [['stock', 'البضاعة (المخزون)', 'box'], ['products', 'الأصناف', 'tag'], ['purch', 'المشتريات', 'truck'], ['cats', 'التصنيفات', 'folder']] },
-  { g: 'الفلوس', items: [['coll', 'التحصيلات', 'coins'], ['cash', 'المدخلات والمخرجات', 'swap'], ['debts', 'الديون (الزباين)', 'users'], ['creds', 'الدائنين', 'hand'], ['checks', 'الشيكات', 'cheque']] },
+  { g: 'الفلوس', items: [['coll', 'التحصيلات', 'coins'], ['cash', 'المدخلات والمخرجات', 'swap'], ['debts', 'ديون الزباين (إلي)', 'users'], ['creds', 'ديون التجار (عليّ)', 'hand'], ['checks', 'الشيكات', 'cheque']] },
   { g: '', items: [['settings', 'الإعدادات', 'gear']] }
 ];
 const BOTTOM = [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['stock', 'البضاعة', 'box'], ['close', 'الجرد', 'check']];
@@ -728,22 +728,41 @@ function pDebts() {
   $('#cf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('customers', { shop_id: S.shop, name: f.name.trim(), phone: f.phone.trim() }); await loadData(); pDebts(); toast('انضاف الزبون'); };
   $('#clist').onclick = e => { const b = e.target.closest('[data-cu]'); if (b) custSheet(b.dataset.cu); };
 }
+/* ===== صفحة حساب زبون / دائن: صار عليه، دفع، الباقي، وجدول حركات بالرصيد ===== */
+function accTable(rows, who) { // rows: {id, at, txt, debt, pay, del}
+  const asc = rows.slice().sort((a, b) => String(a.at).localeCompare(String(b.at)));
+  let run = 0; asc.forEach(r => { run = r2(run + (r.debt || 0) - (r.pay || 0)); r.run = run; });
+  const L = asc.reverse();
+  if (!L.length) return '<p class="muted">ما في حركات لسا</p>';
+  return `<div class="acct"><div class="ah"><span>البيان</span><span>دين</span><span>دفع</span><span>${who}</span></div>${L.map(r => `<div class="ar"><span><b>${esc(r.txt)}</b><small class="muted">${esc(fdate(r.at))}</small>${r.del ? `<button class="linkb sm" data-dl="${esc(r.del)}" title="احذف هاي الحركة">🗑 احذف</button>` : ''}</span><span class="n" style="color:var(--bad)">${r.debt ? esc(money(r.debt)) : ''}</span><span class="n" style="color:var(--ok)">${r.pay ? esc(money(r.pay)) : ''}</span><span class="n"><b>${esc(money(Math.abs(r.run)))}</b>${r.run < 0 ? '<small class="muted">زيادة</small>' : ''}</span></div>`).join('')}</div>`;
+}
+function acc3(debt, pay, rem, mine) {
+  return `<div class="acc3"><div><small>${mine ? 'صار عليّ' : 'صار عليه'}</small><b style="color:var(--bad)">${esc(money(debt))}</b></div><div><small>${mine ? 'دفعتله' : 'دفع'}</small><b style="color:var(--ok)">${esc(money(pay))}</b></div>
+    <div class="big"><small>${rem > 0 ? (mine ? 'الباقي عليّ' : 'الباقي عليه') : rem < 0 ? (mine ? 'إلي عنده (دفعت زيادة)' : 'إله عندك (دفع زيادة)') : 'الحساب'}</small><b>${rem ? esc(money(Math.abs(rem))) : 'خالص ✓'}</b></div></div>`;
+}
+function moveForm(kind, title, hint, onSave, back) {
+  open(`<h2>${title}</h2><form id="af2" class="grid1"><label>المبلغ<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required autofocus></label><label>ملاحظة<input name="note" placeholder="اختياري: شو السبب"></label>${hint ? `<p class="muted" style="margin:0">${hint}</p>` : ''}
+    <div class="row"><button class="btn ${kind === 'payment' ? 'okb' : ''}">${kind === 'payment' ? '💵 سجّل الدفعة' : '➕ سجّل الدين'}</button><button type="button" class="btn ghost" id="afBack">رجوع</button></div></form>`, true);
+  $('#afBack').onclick = back;
+  $('#af2').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), bt = e.target.querySelector('.btn'); bt.disabled = true; try { await onSave(r2(f.amount), f.note.trim()); } catch (err) { bt.disabled = false; toast(err.message); } };
+}
 function custSheet(id) {
-  const c = A.custs.find(x => x.id === id), b = balance(id);
-  const L = A.ledger.filter(l => l.customer_id === id).sort((x, y) => y.created_at.localeCompare(x.created_at));
-  const remind = `مرحبا ${c.name}، حابين نذكرك إنه الحساب عندنا صار ${money(b)}. يعطيك العافية`;
-  open(`<h2 style="font-size:22px">${esc(c.name)}</h2><p class="muted" style="margin:4px 0 10px">${esc(c.phone || '')}</p>
-    <div class="card kpi" style="margin-bottom:12px"><div class="l">${b >= 0 ? 'عليه' : 'إله'}</div><div class="v" style="color:${b > 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(money(Math.abs(b)))}</div></div>
-    <form id="lf" style="display:grid;gap:10px;margin-bottom:12px"><div class="grid2"><label>المبلغ<input name="amount" type="number" min="0.1" step="0.1" required></label><label>ملاحظة<input name="note" placeholder="اختياري"></label></div>
-      <div class="row"><button class="btn" data-k="payment" style="flex:1">سجّل دفعة</button><button class="btn ghost" data-k="debt" style="flex:1">سجّل دين جديد</button></div></form>
-    <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">🏦 استلمت منه شيك</button>
-    ${c.phone && b > 0 ? `<a class="btn ghost" style="width:100%;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(waLink(c.phone, remind))}">ذكّره بالدين عالواتس</a>` : ''}
-    <h3 style="font-size:16px;margin:6px 0">الحركات</h3>
-    ${L.length ? L.map(l => `<div class="sum" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${l.kind === 'debt' ? 'دين' : 'دفعة'} · ${esc(l.note || '')}<br><small class="muted">${esc(fdate(l.created_at))}</small></span><b class="price" style="color:${l.kind === 'debt' ? 'var(--bad)' : 'var(--ok)'}">${l.kind === 'debt' ? '+' : '−'} ${esc(money(l.amount))}</b></div>`).join('') : '<p class="muted">ما في حركات</p>'}`, true);
+  const c = A.custs.find(x => x.id === id); if (!c) return;
+  const L = A.ledger.filter(l => l.customer_id === id);
+  const debt = r2(L.filter(l => l.kind === 'debt').reduce((s, l) => s + +l.amount, 0)), pay = r2(L.filter(l => l.kind === 'payment').reduce((s, l) => s + +l.amount, 0)), rem = r2(debt - pay);
+  const remind = `مرحبا ${c.name}، حابين نذكرك إنه الباقي عليك عندنا ${money(rem)}. يعطيك العافية`;
+  const rows = L.map(l => ({ id: l.id, at: l.created_at, txt: (l.kind === 'debt' ? 'دين' : 'دفعة') + (l.note && !['دين', 'دفعة'].includes(l.note) ? ' · ' + l.note : ''), debt: l.kind === 'debt' ? +l.amount : 0, pay: l.kind === 'payment' ? +l.amount : 0, del: /^(فاتورة #|شيك)/.test(l.note || '') ? '' : l.id }));
+  open(`<h2 style="font-size:22px">${esc(c.name)}</h2><p class="muted" style="margin:2px 0 10px">${esc(c.phone || '')}</p>
+    ${acc3(debt, pay, rem, false)}
+    <div class="accb"><button class="btn" id="aDebt">➕ دين جديد عليه</button><button class="btn okb" id="aPay">💵 دفع</button></div>
+    <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">🏦 دفع بشيك</button>
+    ${c.phone && rem > 0 ? `<a class="btn ghost" style="width:100%;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(waLink(c.phone, remind))}">ذكّره بالباقي عالواتس</a>` : ''}
+    <h3 style="font-size:16px;margin:10px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليه')}`, true);
+  const save = kind => async (amount, note) => { await DB.add('ledger', { customer_id: id, kind, amount, note: note || (kind === 'payment' ? 'دفعة' : 'دين') }); await loadData(); custSheet(id); if (S.tab === 'debts') pDebts(); toast(kind === 'payment' ? 'انسجلت الدفعة ✓' : 'انسجل الدين ✓'); };
+  $('#aDebt').onclick = () => moveForm('debt', `➕ دين جديد على ${esc(c.name)}`, `الباقي عليه هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => custSheet(id));
+  $('#aPay').onclick = () => moveForm('payment', `💵 ${esc(c.name)} دفع`, rem > 0 ? `الباقي عليه: <b>${esc(money(rem))}</b>` : '⚠️ ما عليه إشي هلق. إذا بدك تسجّل دين عليه اكبس «رجوع» واختار «دين جديد».', save('payment'), () => custSheet(id));
   $('#cuChq').onclick = () => chequeForm({ dir: 'in', customer_id: id });
-  let kind = 'payment';
-  $$('#lf [data-k]').forEach(btn => btn.onclick = () => { kind = btn.dataset.k; });
-  $('#lf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('ledger', { customer_id: id, kind, amount: r2(f.amount), note: f.note || (kind === 'payment' ? 'دفعة' : 'دين') }); await loadData(); custSheet(id); pDebts(); toast(kind === 'payment' ? 'انسجلت الدفعة' : 'انسجل الدين'); };
+  $('#mod').onclick = async e => { const b = e.target.closest('[data-dl]'); if (!b) return; const l = A.ledger.find(x => x.id === b.dataset.dl); if (!l || !await ask(`تحذف ${l.kind === 'debt' ? 'الدين' : 'الدفعة'} (${money(l.amount)})؟`, 'احذف')) return; await DB.del('ledger', l.id); await loadData(); custSheet(id); if (S.tab === 'debts') pDebts(); toast('انحذفت ✓'); };
 }
 
 /* ===================== الدائنين (اللي إلهم عندك) ===================== */
@@ -762,39 +781,37 @@ function pCreds() {
   const L = credList(S.shop).sort((a, b) => b.b - a.b);
   const tot = L.reduce((s, c) => s + Math.max(0, c.b), 0);
   const chq = A.cheques.filter(q => q.shop_id === S.shop && q.dir === 'out' && q.status === 'pending').reduce((s, q) => s + +q.amount, 0);
-  $('#panel').innerHTML = `<div class="kpis"><div class="card kpi big"><div class="l">مجموع اللي عليك للدائنين</div><div class="v">${esc(money(tot))}</div></div><div class="card kpi"><div class="l">شيكات طالعة لسا ما انصرفت</div><div class="v">${esc(money(chq))}</div></div></div>
-    <form class="row" id="crf" style="margin-bottom:14px"><input name="name" required placeholder="اسم دائن جديد (مورد، شخص، شركة)" style="flex:2;min-width:160px"><input name="phone" inputmode="tel" placeholder="جواله" style="flex:1;min-width:120px"><button class="btn">ضيف</button></form>
-    <input id="crq" type="search" placeholder="دوّر على دائن" style="margin-bottom:10px"><div class="list" id="crlist"></div>`;
+  $('#panel').innerHTML = `<div class="kpis"><div class="card kpi big"><div class="l">مجموع الباقي عليك للتجار</div><div class="v">${esc(money(tot))}</div></div><div class="card kpi"><div class="l">شيكات طالعة لسا ما انصرفت</div><div class="v">${esc(money(chq))}</div></div></div>
+    <form class="row" id="crf" style="margin-bottom:14px"><input name="name" required placeholder="اسم تاجر جديد (مورد، شركة، شخص)" style="flex:2;min-width:160px"><input name="phone" inputmode="tel" placeholder="جواله" style="flex:1;min-width:120px"><button class="btn">ضيف</button></form>
+    <input id="crq" type="search" placeholder="دوّر على تاجر" style="margin-bottom:10px"><div class="list" id="crlist"></div>`;
   const draw = () => { const q = $('#crq').value.trim(); const R = L.filter(c => !q || c.name.includes(q) || (c.phone || '').includes(q));
-    $('#crlist').innerHTML = R.length ? R.map(c => `<button class="it" style="grid-template-columns:minmax(0,1fr) auto;text-align:start;width:100%" data-cr="${esc(c.id)}"><div><div class="t">${esc(c.name)}</div><div class="s">${esc(c.phone || c.note || 'بدون رقم')}</div></div><b class="price" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${c.b > 0 ? 'إله ' + esc(money(c.b)) : c.b < 0 ? 'إلك ' + esc(money(-c.b)) : 'خالص'}</b></button>`).join('') : '<div class="empty">ما في دائنين لسا. ضيف أول واحد فوق.</div>'; };
+    $('#crlist').innerHTML = R.length ? R.map(c => `<button class="it" style="grid-template-columns:minmax(0,1fr) auto;text-align:start;width:100%" data-cr="${esc(c.id)}"><div><div class="t">${esc(c.name)}</div><div class="s">${esc(c.phone || c.note || 'بدون رقم')}</div></div><b class="price" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${c.b > 0 ? 'باقي عليّ ' + esc(money(c.b)) : c.b < 0 ? 'إلي عنده ' + esc(money(-c.b)) : 'خالص ✓'}</b></button>`).join('') : '<div class="empty">ما في تجار لسا. ضيف أول واحد فوق.</div>'; };
   draw(); $('#crq').oninput = draw;
-  $('#crf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('creditors', { shop_id: S.shop, name: f.name.trim(), phone: f.phone.trim(), note: '' }); await loadData(); pCreds(); toast('انضاف الدائن'); };
+  $('#crf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('creditors', { shop_id: S.shop, name: f.name.trim(), phone: f.phone.trim(), note: '' }); await loadData(); pCreds(); toast('انضاف التاجر'); };
   $('#crlist').onclick = e => { const b = e.target.closest('[data-cr]'); if (b) credSheet(b.dataset.cr); };
 }
 function credSheet(id) {
   let c = credList(S.shop).find(x => x.id === id); if (!c) return;
   const sup = A.purch.filter(p => p.shop_id === c.shop_id && p.supplier === c.name);
-  const mv = [
-    ...A.cledger.filter(l => l.creditor_id === c.id).map(l => ({ at: l.created_at, t: l.kind === 'debt' ? 'دين عليك' : 'دفعت', n: l.note, a: +l.amount, s: l.kind === 'debt' ? 1 : -1 })),
-    ...sup.filter(p => +p.total > 0).map(p => ({ at: p.created_at, t: 'مشتريات', n: p.items.map(i => i.name).slice(0, 3).join('، '), a: +p.total, s: 1 })),
-    ...sup.filter(p => +p.paid > 0).map(p => ({ at: p.created_at, t: 'دفعت (مشتريات)', n: '', a: +p.paid, s: -1 }))
-  ].sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const rows = [
+    ...A.cledger.filter(l => l.creditor_id === c.id).map(l => ({ at: l.created_at, txt: (l.kind === 'debt' ? 'دين' : 'دفعت') + (l.note && !['دين', 'دفعة كاش'].includes(l.note) ? ' · ' + l.note : ''), debt: l.kind === 'debt' ? +l.amount : 0, pay: l.kind === 'payment' ? +l.amount : 0, del: /^شيك/.test(l.note || '') ? '' : l.id })),
+    ...sup.filter(p => +p.total > 0 || +p.paid > 0).map(p => ({ at: p.created_at, txt: +p.total > 0 ? 'مشتريات · ' + p.items.map(i => i.name).slice(0, 3).join('، ') : 'دفعة (من المشتريات)', debt: +p.total || 0, pay: +p.paid || 0, del: '' }))
+  ];
+  const debt = r2(rows.reduce((s, r) => s + r.debt, 0)), pay = r2(rows.reduce((s, r) => s + r.pay, 0)), rem = r2(debt - pay);
   const chq = A.cheques.filter(q => q.creditor_id === c.id);
-  open(`<h2 style="font-size:22px">${esc(c.name)}</h2><p class="muted" style="margin:4px 0 10px">${esc(c.phone || '')}${c.note ? ' · ' + esc(c.note) : ''}</p>
-    <div class="card kpi" style="margin-bottom:12px"><div class="l">${c.b > 0 ? 'إله عندك' : c.b < 0 ? 'إلك عنده' : 'الحساب خالص'}</div><div class="v" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(money(Math.abs(c.b)))}</div></div>
-    <form id="clf" style="display:grid;gap:10px;margin-bottom:10px"><div class="grid2"><label>المبلغ<input name="amount" type="number" min="0.1" step="0.01" required></label><label>ملاحظة<input name="note" placeholder="اختياري"></label></div>
-      <div class="row"><button class="btn" data-k="payment" style="flex:1">دفعتله كاش</button><button class="btn ghost" data-k="debt" style="flex:1">صار عليّ دين</button></div></form>
+  open(`<h2 style="font-size:22px">${esc(c.name)}</h2><p class="muted" style="margin:2px 0 10px">${esc(c.phone || '')}${c.note ? ' · ' + esc(c.note) : ''}</p>
+    ${acc3(debt, pay, rem, true)}
+    <div class="accb"><button class="btn" id="aDebt">➕ دين جديد عليّ</button><button class="btn okb" id="aPay">💵 دفعتله</button></div>
     <button class="btn ghost" id="crChq" style="width:100%;margin-bottom:8px">🏦 دفعتله بشيك</button>
     ${chq.length ? `<h3 style="font-size:16px;margin:10px 0 4px">الشيكات</h3>${chq.map(q => chequeRow(q)).join('')}` : ''}
-    <h3 style="font-size:16px;margin:12px 0 4px">الحركات</h3>
-    ${mv.length ? mv.map(m => `<div class="sum" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${esc(m.t)}${m.n ? ' · ' + esc(m.n) : ''}<br><small class="muted">${esc(fdate(m.at))}</small></span><b class="price" style="color:${m.s > 0 ? 'var(--bad)' : 'var(--ok)'}">${m.s > 0 ? '+' : '−'} ${esc(money(m.a))}</b></div>`).join('') : '<p class="muted">ما في حركات</p>'}
-    ${c.virtual ? '' : '<button class="linkb" id="crDel" style="margin-top:14px;color:var(--bad)">احذف هاد الدائن</button>'}`, true);
-  let kind = 'payment';
-  $$('#clf [data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; });
-  $('#clf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); c = await realCred(c);
-    await DB.add('cred_ledger', { creditor_id: c.id, kind, amount: r2(f.amount), note: f.note || (kind === 'payment' ? 'دفعة كاش' : 'دين') }); await loadData(); credSheet(c.id); if (S.tab === 'creds') pCreds(); toast(kind === 'payment' ? 'انسجلت الدفعة' : 'انسجل الدين'); };
+    <h3 style="font-size:16px;margin:12px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليّ')}
+    ${c.virtual ? '' : '<button class="linkb" id="crDel" style="margin-top:14px;color:var(--bad)">احذف هاد التاجر</button>'}`, true);
+  const save = kind => async (amount, note) => { c = await realCred(c); await DB.add('cred_ledger', { creditor_id: c.id, kind, amount, note: note || (kind === 'payment' ? 'دفعة كاش' : 'دين') }); await loadData(); credSheet(c.id); if (S.tab === 'creds') pCreds(); toast(kind === 'payment' ? 'انسجلت الدفعة ✓' : 'انسجل الدين ✓'); };
+  $('#aDebt').onclick = () => moveForm('debt', `➕ دين جديد عليّ لـ ${esc(c.name)}`, `الباقي عليّ هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => credSheet(c.id));
+  $('#aPay').onclick = () => moveForm('payment', `💵 دفعت لـ ${esc(c.name)}`, rem > 0 ? `الباقي عليّ: <b>${esc(money(rem))}</b>` : '⚠️ ما عليك إشي إله هلق.', save('payment'), () => credSheet(c.id));
   $('#crChq').onclick = async () => { c = await realCred(c); chequeForm({ dir: 'out', creditor_id: c.id }); };
   if ($('#crDel')) $('#crDel').onclick = async () => { if (!await ask('تحذف «' + c.name + '» وكل حركاته؟', 'احذف')) return; await DB.del('creditors', c.id); await loadData(); close(); pCreds(); toast('انحذف'); };
+  $('#mod').onclick = async e => { const b = e.target.closest('[data-dl]'); if (!b) return; const l = A.cledger.find(x => x.id === b.dataset.dl); if (!l || !await ask(`تحذف ${l.kind === 'debt' ? 'الدين' : 'الدفعة'} (${money(l.amount)})؟`, 'احذف')) return; await DB.del('cred_ledger', l.id); await loadData(); credSheet(c.id); if (S.tab === 'creds') pCreds(); toast('انحذفت ✓'); };
   bindChequeRows($('#mod'), () => credSheet(c.id));
 }
 
@@ -1180,7 +1197,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.0.0';
+const APP_VER = '2.0.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
