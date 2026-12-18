@@ -990,7 +990,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.9.0';
+const APP_VER = '1.9.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1051,7 +1051,8 @@ async function aboutCard() {
   $('#panel').appendChild(box);
   $('#vChk').onclick = () => checkUpdate(true);
   const info = VERINFO || await fetchVer();
-  if (info && $('#vLog')) $('#vLog').innerHTML = '<h3 style="margin:6px 0">آخر التحديثات</h3>' + notesHtml((info.log || []).slice(0, 4));
+  const cur = info && (info.log || []).filter(l => l.v === APP_VER);
+  if (cur && cur.length && $('#vLog')) $('#vLog').innerHTML = '<h3 style="margin:6px 0">شو الجديد بهاي النسخة</h3>' + notesHtml(cur);
 }
 
 /* ===== إشعارات الجوال ===== */
@@ -1112,7 +1113,7 @@ function notifyCard() {
     return;
   }
   if (window.SunmiPOS) { // نسخة قديمة من التطبيق
-    box.innerHTML = `<h2>🔔 الإشعارات</h2><p>عشان توصلك الإشعارات من بيّاع حتى لو مسكّر، نزّل آخر نسخة من التطبيق: <b>is.gd/bayya3</b> وثبّتها فوق القديمة (بياناتك ما بتروح).</p>`;
+    box.innerHTML = `<h2>🔔 الإشعارات</h2><p>تطبيق بيّاع اللي على جوالك <b>نسخة قديمة وما فيها إشعارات</b>.</p><p class="muted">الإشعار بيوصلك لما تصير بيعة، أو دين، أو بضاعة تخلص… حتى لو بيّاع مسكّر. عشان يشتغل نزّل النسخة الجديدة وثبّتها فوق القديمة، وبياناتك ما بتروح.</p><a class="btn" href="https://is.gd/bayya3" style="text-decoration:none">⬇️ نزّل النسخة الجديدة من التطبيق</a>`;
     $('#panel').appendChild(box); return;
   }
   const st = !canNotify() ? 'na' : Notification.permission, push = canPush();
@@ -1287,9 +1288,6 @@ function pSettings() {
     for (const t of ['ledger', 'orders', 'purchases', 'entries', 'customers', 'products', 'categories']) for (const r of await DB.all(t)) await DB.del(t, r.id);
     await refresh(); S.tab = 'products'; render(); toast('صار النظام فاضي، ضيف أصنافك');
   };
-  const bk = document.createElement('div'); bk.className = 'card'; bk.style.maxWidth = '720px'; bk.style.marginTop = '14px';
-  bk.innerHTML = '<h2>💾 نسخة احتياطية</h2><p class="muted">بينزّل كل بياناتك (الأصناف، الفواتير، الديون، المدخلات والمخرجات، المشتريات) بملف Excel واحد. احتفظ فيه على الكمبيوتر أو الدرايف.</p><button class="btn" id="bkBtn">⬇️ نزّل نسخة احتياطية</button>';
-  $('#panel').appendChild(bk); $('#bkBtn').onclick = backupNow;
   notifyCard();
   aboutCard();
   if (S.isVendor) devicesCard();
