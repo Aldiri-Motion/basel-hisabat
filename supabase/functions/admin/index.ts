@@ -55,6 +55,16 @@ Deno.serve(async req => {
       return J({ ok: true });
     }
 
+    if (b.op === "set_password") { // صاحب بيّاع بيحط كلمة سر لحساب مشترك
+      const uid = String(b.user_id || ""), pw = String(b.password || "");
+      if (pw.length < 8) return J({ error: "كلمة السر لازم تكون ٨ حروف أو أكتر" }, 400);
+      const { data: m } = await sb.from("members").select("user_id").eq("user_id", uid).maybeSingle();
+      if (!m) return J({ error: "هاد الحساب مش تابع لمشترك" }, 400);
+      const r = await sb.auth.admin.updateUserById(uid, { password: pw });
+      if (r.error) return J({ error: r.error.message }, 400);
+      return J({ ok: true });
+    }
+
     if (b.op === "remove_user") { // بيشيل الحساب من المحل وبيحذف أجهزته (البيانات بتضل للمحل)
       const uid = String(b.user_id || "");
       if (!uid || uid === me.id) return J({ error: "ما بتقدر" }, 400);

@@ -987,7 +987,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.8.1';
+const APP_VER = '1.8.2';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1411,14 +1411,20 @@ function tenantForm(t) {
 function accForm(t) {
   const acc = (t.users || []).filter(u => !u.vendor);
   open(`<h2>👤 حساب ${esc(t.name)}</h2>
-    ${acc.length ? acc.map(u => `<div class="sum" style="align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0"><b dir="ltr" style="flex:1;min-width:180px">${esc(u.email)}</b><button class="btn sm ghost" data-rs="${esc(u.email)}">ابعت رابط كلمة سر جديدة</button><button class="btn sm ghost" data-rm="${esc(u.user_id)}">شيل الحساب</button></div>`).join('') : '<p class="muted">لسا ما إله حساب.</p>'}
+    ${acc.length ? acc.map(u => `<div class="sum" style="align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0"><b dir="ltr" style="flex:1;min-width:180px">${esc(u.email)}</b><button class="btn sm" data-pw="${esc(u.user_id)}" data-em="${esc(u.email)}">🔑 غيّر كلمة السر</button><button class="btn sm ghost" data-rs="${esc(u.email)}">ابعتله رابط يغيّرها هو</button><button class="btn sm ghost" data-rm="${esc(u.user_id)}">شيل الحساب</button></div>`).join('') : '<p class="muted">لسا ما إله حساب.</p>'}
     <form id="af" style="margin-top:12px"><b>${acc.length ? 'ضيف حساب ثاني لنفس المحل' : 'اعمل حساب لصاحب المحل'}</b>
       <label>الإيميل<input name="e" type="email" dir="ltr" required autocomplete="off" value="${acc.length ? '' : esc(t.owner_email || '')}"></label>
-      <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label>
-      <p class="muted" style="margin:0">إذا تركتها فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
+      <label>كلمة السر (إنت بتختارها)${pwBox('pw', 'new-password', 'minlength="8"').replace(' required', '')}</label>
+      <p class="muted" style="margin:0">اكتب كلمة سر (٨ حروف أو أكتر) والحساب بيكون جاهز فورًا. إذا تركتها فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
       <div class="row"><button class="btn">اعمل الحساب</button><button type="button" class="btn ghost" data-x>سكّر</button></div></form>`, true);
   $('#mod').onclick = async e => {
-    const b = e.target.closest('[data-rs],[data-rm]'); if (!b) return;
+    const b = e.target.closest('[data-rs],[data-rm],[data-pw]'); if (!b) return;
+    if (b.dataset.pw) { // إنت بتكتب كلمة السر الجديدة
+      open(`<h2>🔑 كلمة سر جديدة</h2><p class="muted" dir="ltr" style="text-align:end">${esc(b.dataset.em)}</p><form id="pf"><label>كلمة السر الجديدة (٨ حروف أو أكتر)${pwBox('pw', 'new-password', 'minlength="8"')}</label><div class="row"><button class="btn">احفظ</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`);
+      const uid = b.dataset.pw;
+      $('#pf').onsubmit = async ev => { ev.preventDefault(); const bt = ev.target.querySelector('.btn'); bt.disabled = true; try { await DB.vAdmin({ op: 'set_password', user_id: uid, password: new FormData(ev.target).get('pw') }); toast('تغيّرت كلمة السر ✓'); close(); } catch (err) { bt.disabled = false; toast(err.message); } };
+      return;
+    }
     try {
       if (b.dataset.rs) { await DB.vAdmin({ op: 'reset', email: b.dataset.rs }); toast('بعتنا رابط على ' + b.dataset.rs + ' ✓'); }
       else if (await ask('تشيل هاد الحساب؟ ما عاد يقدر يفوت، وأجهزته بتنحذف. بيانات المحل بتضل.', 'شيله')) { await DB.vAdmin({ op: 'remove_user', user_id: b.dataset.rm }); toast('انشال ✓'); close(); pCompany(); }
