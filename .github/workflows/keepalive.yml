@@ -1,0 +1,20 @@
+name: صحيان السيرفر
+# Supabase المجاني بيوقف المشروع إذا ما انستعمل أسبوع. هاد بيعمل طلب صغير كل يومين.
+on:
+  schedule:
+    - cron: '17 6 */2 * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ping Supabase
+        run: |
+          URL=$(grep -o 'https://[a-z0-9]*\.supabase\.co' config.js | head -1)
+          KEY=$(grep -o 'eyJ[A-Za-z0-9._-]*' config.js | head -1)
+          code=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$URL/rest/v1/rpc/is_admin" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{}')
+          echo "rest -> $code"
+          curl -s -o /dev/null -w "auth health -> %{http_code}\n" "$URL/auth/v1/health" -H "apikey: $KEY"
