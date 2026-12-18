@@ -31,10 +31,13 @@ window.DB = (() => {
       document.head.appendChild(s);
     });
     RECOVERY = /type=recovery/.test(location.hash);
-    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey);
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { global: { headers: { 'x-device-id': DEVICE } } });
     sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { RECOVERY = true; if (window.render) window.render(); } });
   }
   let RECOVERY = false;
+  // بصمة الجهاز: النظام ما بيفتح إلا على جهاز مفعّل
+  const DEVICE = (() => { const k = 'bayya3_device'; let v = null; try { v = localStorage.getItem(k); } catch (e) {} if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2)); try { localStorage.setItem(k, v); } catch (e) {} } return v; })();
+  const devLabel = () => { const u = navigator.userAgent; const os = /Android/.test(u) ? 'أندرويد' : /iPhone|iPad/.test(u) ? 'آيفون' : /Windows/.test(u) ? 'ويندوز' : /Mac/.test(u) ? 'ماك' : 'جهاز'; return (window.SunmiPOS ? 'جهاز الكاشير' : os) + (window.matchMedia && matchMedia('(display-mode: standalone)').matches ? ' · تطبيق' : ' · متصفح'); };
 
   async function shrink(file, max = 700) {
     const url = URL.createObjectURL(file);
@@ -67,7 +70,7 @@ window.DB = (() => {
     d.seq = (d.seq || 1000) + 1;
     const when = (p.day && p.day !== dstr(new Date())) ? new Date(p.day + 'T20:00:00').toISOString() : new Date().toISOString();
     const o = { id: uid(), shop_id: p.shop_id, number: d.seq, created_at: when, source: p.source || 'pos', customer_name: cu ? cu.name : 'زبون المحل', phone: cu ? cu.phone : '',
-      items, subtotal: sub, discount: disc, total, pay_method: p.method === 'debt' ? 'debt' : 'cash', customer_id: cu ? cu.id : null, status: 'done' };
+      items, subtotal: sub, discount: disc, total, pay_method: p.method === 'debt' ? 'debt' : p.method === 'card' ? 'card' : 'cash', customer_id: cu ? cu.id : null, status: 'done' };
     d.orders.push(o);
     if (o.pay_method === 'debt') d.ledger.push({ id: uid(), customer_id: cu.id, kind: 'debt', amount: total, note: 'فاتورة #' + o.number, created_at: o.created_at });
     save(); return o;
@@ -135,11 +138,15 @@ window.DB = (() => {
       if (!LIVE) return { demo: true };
       const { data } = await sb.auth.getSession();
       if (!data.session) return null;
+      const dv = chk(await sb.rpc('device_hello', { lbl: devLabel() })) || {};
+      if (!dv.ok) return { locked: true, code: dv.code || '', email: data.session.user.email };
       const ok = chk(await sb.rpc('is_admin'));
-      return ok ? data.session.user : { notAdmin: true };
+      return ok ? Object.assign(data.session.user, { vendor: !!dv.vendor }) : { notAdmin: true };
     },
     async login(email, password) { chk(await sb.auth.signInWithPassword({ email, password })); },
     async logout() { if (LIVE) await sb.auth.signOut(); },
+    async devices() { return chk(await sb.rpc('device_list')) || []; },
+    async deviceSet(id, ok) { chk(await sb.rpc('device_set', { did: id, ok })); },
     isRecovery() { return LIVE && RECOVERY; },
     async forgot(email) { if (!LIVE) throw new Error('بالنسخة التجريبية ما في كلمة سر'); chk(await sb.auth.resetPasswordForEmail(email, location.protocol.startsWith('http') ? { redirectTo: location.origin + location.pathname } : {})); },
     async verifyCode(email, token) { chk(await sb.auth.verifyOtp({ email, token, type: 'recovery' })); },
