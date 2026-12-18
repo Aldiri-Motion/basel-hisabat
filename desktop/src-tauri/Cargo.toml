@@ -1,0 +1,20 @@
+[package]
+name = "bayya3"
+version = "1.5.0"
+description = "بيّاع · Bayya3 — حسابات ومخزون للمحل"
+authors = ["Hikaya"]
+edition = "2021"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+# عشان الملف يطلع صغير قد ما بنقدر
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

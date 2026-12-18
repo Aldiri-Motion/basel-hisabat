@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Bayya3",
+  "mainBinaryName": "Bayya3",
+  "version": "1.5.0",
+  "identifier": "ps.hikaya.bayya3",
+  "build": {
+    "frontendDist": "https://aldiri-motion.github.io/basel-hisabat/"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "بيّاع · Bayya3",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
+        "maximized": true
+      }
+    ],
+    "security": { "csp": null }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Hikaya",
+    "copyright": "© Hikaya",
+    "category": "Business",
+    "shortDescription": "بيّاع — حسابات ومخزون وكاشير للمحل",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "windows": {
+      "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["Arabic", "English"],
+        "displayLanguageSelector": false
+      }
+    }
+  }
+}

@@ -1,0 +1,40 @@
+name: Windows setup
+on:
+  push:
+    paths: ['desktop/**', '.github/workflows/desktop.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+      - name: Tauri CLI
+        run: npm i -g @tauri-apps/cli@2
+      - name: Icons
+        working-directory: desktop/src-tauri
+        run: tauri icon ../../brand/bayya3-mark-1024.png -o icons
+      - name: Build setup
+        working-directory: desktop/src-tauri
+        run: tauri build --bundles nsis
+      - name: Collect
+        shell: pwsh
+        run: |
+          $f = Get-ChildItem desktop/src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1
+          Copy-Item $f.FullName bayya3-setup.exe
+          "{0:N1} MB" -f ((Get-Item bayya3-setup.exe).Length / 1MB)
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: desktop-latest
+          name: بيّاع - نسخة الكمبيوتر (Windows)
+          body: نزّل bayya3-setup.exe وشغّله. بيتثبّت لحاله وبيطلع أيقونة بيّاع على سطح المكتب. التحديثات بتوصل لحالها.
+          files: bayya3-setup.exe
+          make_latest: false
