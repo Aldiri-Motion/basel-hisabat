@@ -54,6 +54,18 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 #updBar .ub-t{flex:1;min-width:180px;display:grid}#updBar .ub-t small{color:var(--mut)}
 #updBar .ub-x{border:0;background:none;font-size:22px;color:var(--mut);cursor:pointer;width:36px;height:36px}
 .vlog{margin:8px 0}.vlog ul{margin:4px 0 0;padding-inline-start:20px}.vlog li{margin:3px 0}
+.stbar{display:grid;gap:10px;margin-bottom:12px}
+.stact{display:grid;grid-template-columns:repeat(3,auto);justify-content:start;gap:8px}
+.stfind{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stfind input{flex:1 1 260px;min-width:0;height:48px}
+.stF{display:grid;grid-template-columns:repeat(3,auto);gap:4px;background:var(--soft);padding:4px;border-radius:14px}
+.stF button{border:0;background:none;font:inherit;font-weight:700;color:var(--mut);padding:9px 14px;border-radius:10px;cursor:pointer;white-space:nowrap}
+.stF button b{display:inline-block;min-width:22px;padding:0 6px;margin-inline-start:4px;border-radius:99px;background:var(--card);color:var(--ink);font-size:13px}
+.stF button.on{background:var(--c);color:#fff}.stF button.on b{background:rgba(255,255,255,.22);color:#fff}
+@media (max-width:700px){
+  .stact{grid-template-columns:1fr 1fr}.stact #stAdd{grid-column:1/-1}
+  .stfind{display:grid}.stF{grid-template-columns:repeat(3,1fr)}.stF button{padding:9px 4px;font-size:14px}
+}
 </style>
 </head>
 <body>

@@ -748,16 +748,20 @@ function pStock() {
       <div class="card kpi"><div class="l">قيمتها لما تنباع</div><div class="v">${esc(money(sellV))}</div></div>
       <div class="card kpi big"><div class="l">الربح المتوقع منها</div><div class="v">${esc(money(sellV - costV))}</div></div>
     </div>
-    <div class="row" style="margin-bottom:12px">
-      <div class="chips" id="stF" style="flex:1">
-        <button class="chip ${stockF === 'all' ? 'on' : ''}" data-sf="all">الكل (${cnt.all})</button>
-        <button class="chip ${stockF === 'low' ? 'on' : ''}" data-sf="low">قرّب يخلص (${cnt.low})</button>
-        <button class="chip ${stockF === 'out' ? 'on' : ''}" data-sf="out">خلص (${cnt.out})</button>
+    <div class="stbar">
+      <div class="stact">
+        <button class="btn" id="stAdd">+ صنف جديد</button>
+        <button class="btn ghost" id="stScan">📷 امسح باركود</button>
+        <button class="btn ghost" id="stSend">ابعتها عالواتس</button>
       </div>
-      <input id="stQ" type="search" placeholder="دوّر على صنف" value="${esc(stockQ)}" style="max-width:260px">
-      <button class="btn" id="stAdd">+ صنف جديد</button>
-      <button class="btn ghost" id="stScan">📷 امسح باركود</button>
-      <button class="btn ghost" id="stSend">ابعتها عالواتس</button>
+      <div class="stfind">
+        <input id="stQ" type="search" placeholder="🔍 دوّر على صنف بالاسم أو الباركود" value="${esc(stockQ)}">
+        <div class="stF" id="stF">
+          <button class="${stockF === 'all' ? 'on' : ''}" data-sf="all">الكل <b>${cnt.all}</b></button>
+          <button class="${stockF === 'low' ? 'on' : ''}" data-sf="low">قرّب يخلص <b>${cnt.low}</b></button>
+          <button class="${stockF === 'out' ? 'on' : ''}" data-sf="out">خلص <b>${cnt.out}</b></button>
+        </div>
+      </div>
     </div>
     <div class="card"><div class="scroll"><table class="t" id="stT"></table></div></div>
     <div class="card" style="margin-top:12px;font-size:15px;line-height:1.9"><b>كيف بتتحرك البضاعة؟</b><br>
@@ -938,7 +942,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.5.0';
+const APP_VER = '1.5.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
