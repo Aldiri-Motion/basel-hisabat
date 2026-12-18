@@ -987,7 +987,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.8.0';
+const APP_VER = '1.8.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1338,7 +1338,7 @@ async function pCompany() {
       const dv = t.devices || [], ok = dv.filter(d => d.approved).length, wait = dv.length - ok;
       const acc = (t.users || []).filter(u => !u.vendor);
       return `<div class="card vten">
-        <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}<br><small class="muted">${esc(t.owner_name || '')}${t.phone ? ' · <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
+        <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}${t.business_type ? `<br><small class="badge" style="background:var(--soft);color:var(--ink)">${esc(t.business_type)}</small>` : ''}<br><small class="muted">👤 ${esc(t.owner_name || '—')}${t.phone ? ' · 📞 <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
         <div class="vt-g">
           <div><small class="muted">الاشتراك</small><b>${esc(t.plan)} · ${esc(money(t.price))}</b></div>
           <div><small class="muted">لحد</small><b>${esc(t.ends_at)}</b></div>
@@ -1377,21 +1377,26 @@ async function pCompany() {
   };
 }
 function tenantForm(t) {
-  const n = !t; t = t || { name: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 2, notes: '' };
+  const n = !t; t = t || { name: '', business_type: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 2, notes: '' };
+  const TYPES = ['سوبرماركت', 'دخان وأراجيل', 'ملابس', 'أحذية', 'قطع سيارات', 'إكسسوارات', 'أدوات منزلية', 'خضار وفواكه', 'ملحمة', 'مخبز وحلويات', 'مطعم', 'صيدلية', 'مكتبة وقرطاسية', 'جوالات', 'مواد بناء'];
   const in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   open(`<h2>${n ? 'مشترك جديد' : 'تعديل: ' + esc(t.name)}</h2><form id="tf" class="grid1">
-    <div class="grid2"><label>اسم المحل<input name="name" required value="${esc(t.name)}"></label><label>اسم صاحب المحل<input name="owner_name" value="${esc(t.owner_name)}"></label></div>
-    <div class="grid2"><label>رقم الجوال<input name="phone" inputmode="tel" dir="ltr" value="${esc(t.phone)}"></label><label>عدد الأجهزة المسموح<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label></div>
-    <div class="grid2"><label>الاشتراك<select name="plan"><option ${t.plan === 'شهري' ? 'selected' : ''}>شهري</option><option ${t.plan === 'سنوي' ? 'selected' : ''}>سنوي</option></select></label><label>السعر (₪)<input name="price" type="number" step="0.01" min="0" value="${esc(t.price)}"></label></div>
+    <b>صاحب المصلحة</b>
+    <label>الاسم الرباعي<input name="owner_name" required autocomplete="off" placeholder="مثلًا: باسل محمد أحمد المشني" value="${esc(t.owner_name)}"></label>
+    <div class="grid2"><label>رقم الجوال<input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="05xxxxxxxx" value="${esc(t.phone)}"></label><label>الإيميل<input name="owner_email" type="email" dir="ltr" ${n ? 'required' : ''} autocomplete="off" value="${esc(t.owner_email)}"></label></div>
+    <b>المصلحة</b>
+    <div class="grid2"><label>اسم المصلحة<input name="name" required placeholder="مثلًا: دخان وأراجيل المشني" value="${esc(t.name)}"></label><label>نوع المصلحة<input name="business_type" list="btypes" required placeholder="اختار أو اكتب" value="${esc(t.business_type || '')}"><datalist id="btypes">${TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
+    <b>الاشتراك</b>
+    <div class="grid2"><label>عدد الأجهزة المسموح<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label><span></span></div>
+    <div class="grid2"><label>مدة الاشتراك<select name="plan"><option ${t.plan === 'شهري' ? 'selected' : ''}>شهري</option><option ${t.plan === 'سنوي' ? 'selected' : ''}>سنوي</option></select></label><label>السعر (₪)<input name="price" type="number" step="0.01" min="0" value="${esc(t.price)}"></label></div>
     <div class="grid2"><label>من تاريخ<input name="starts_at" type="date" value="${esc(t.starts_at)}"></label><label>لحد تاريخ<input name="ends_at" type="date" value="${esc(t.ends_at || in30)}"></label></div>
-    ${n ? `<fieldset class="card" style="background:var(--soft);border:0"><b>حساب صاحب المحل</b><p class="muted" style="margin:4px 0 8px">بيفوت فيه على نظامه. إذا تركت كلمة السر فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
-      <label>الإيميل<input name="owner_email" type="email" dir="ltr" autocomplete="off" value=""></label>
-      <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label></fieldset>` : `<label>إيميل صاحب المحل<input name="owner_email" type="email" dir="ltr" value="${esc(t.owner_email)}"></label>`}
+    ${n ? `<fieldset class="card" style="background:var(--soft);border:0"><b>حساب الدخول</b><p class="muted" style="margin:4px 0 8px">بيفوت بالإيميل اللي فوق. إذا تركت كلمة السر فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
+      <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label></fieldset>` : ''}
     <label>ملاحظات<textarea name="notes" rows="2">${esc(t.notes)}</textarea></label>
     <div class="row"><button class="btn">${n ? 'ضيف المشترك' : 'احفظ'}</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`, true);
   $('#tf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('.btn'); btn.disabled = true;
-    const row = Object.fromEntries(['name', 'owner_name', 'phone', 'max_devices', 'plan', 'price', 'starts_at', 'ends_at', 'notes', 'owner_email'].map(k => [k, String(f.get(k) || '').trim()]));
+    const row = Object.fromEntries(['name', 'business_type', 'owner_name', 'phone', 'max_devices', 'plan', 'price', 'starts_at', 'ends_at', 'notes', 'owner_email'].map(k => [k, String(f.get(k) || '').trim()]));
     if (!n) row.id = t.id;
     try {
       const tid = await DB.vSave(row);
