@@ -867,11 +867,11 @@ function chequeForm(pre = {}) {
     const f = e.target.files && e.target.files[0]; if (!f) return; shots[k] = f;
     const box = $('#qs' + k); box.style.backgroundImage = `url(${URL.createObjectURL(f)})`; box.classList.add('has');
     if (k !== 'F') return;
-    const fill = (n, v) => { const i = $('#qf [name=' + n + ']'); if (i && v && !i.value.trim()) { i.value = v; i.classList.add('ocr'); return true; } return false; };
+    const fill = (n, v) => { const i = $('#qf [name=' + n + ']'); if (i && v && !i.value.trim()) { i.value = v; i.classList.add('ocr'); i.dispatchEvent(new Event('change')); return true; } return false; };
     readCheque(f, m => { $('#qOcr').textContent = m; }).then(r => {
       $('#qf [name=due_date]').value === in7 && r.due_date && ($('#qf [name=due_date]').value = '');
       const got = [fill('number', r.number) && 'الرقم', fill('bank', r.bank) && 'البنك', fill('due_date', r.due_date) && 'التاريخ', fill('amount', r.amount) && 'المبلغ'].filter(Boolean);
-      if (!$('#qf [name=due_date]').value) $('#qf [name=due_date]').value = in7;
+      if (!$('#qf [name=due_date]').value) { $('#qf [name=due_date]').value = in7; $('#qf [name=due_date]').dispatchEvent(new Event('change')); }
       $('#qOcr').innerHTML = got.length ? `✅ قرأنا: <b>${got.join('، ')}</b> — تأكد منهم (معلّمين بالأصفر)` : '⚠️ ما قدرنا نقرأ الشيك منيح. عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.';
     }).catch(() => { $('#qOcr').textContent = '⚠️ ما قدرنا نقرأ الشيك هلق (بدّه نت). عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.'; });
   };
@@ -883,6 +883,7 @@ function chequeForm(pre = {}) {
     $('#qf [name=who]').onchange = sync; sync();
   };
   who();
+  datePick($('#qf [name=due_date]'));
   $('#qdir').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; d = b.dataset.d; $$('#qdir button').forEach(x => x.classList.toggle('on', x === b)); pre = {}; who(); };
   $('#qf').onsubmit = async e => {
     e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), bt = e.target.querySelector('.btn'); bt.disabled = true;
@@ -916,6 +917,64 @@ function pCheques() {
   $('#qS').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { chqSt = b.dataset.s; pCheques(); } };
   bindChequeRows($('#qL'), pCheques);
 }
+/* ===== اختيار تاريخ سهل: أزرار سريعة + دولاب (يوم/شهر/سنة) + كتابة باليد ===== */
+const MON_AR = ['كانون الثاني', 'شباط', 'آذار', 'نيسان', 'أيار', 'حزيران', 'تموز', 'آب', 'أيلول', 'تشرين الأول', 'تشرين الثاني', 'كانون الأول'];
+const dNice = s => { if (!s) return 'اختار التاريخ'; const [y, m, d] = s.split('-').map(Number); return `${d} ${MON_AR[m - 1]} ${y}`; };
+const dAdd = (days, months = 0) => { const t = new Date(); t.setMonth(t.getMonth() + months); t.setDate(t.getDate() + days); return dstr(t); };
+function parseHandDate(v) {
+  const t = String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).trim();
+  let m = t.match(/^(\d{1,2})\D+(\d{1,2})\D+(\d{2,4})$/), y, mo, d;
+  if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; } else if ((m = t.match(/^(\d{4})\D+(\d{1,2})\D+(\d{1,2})$/))) { y = +m[1]; mo = +m[2]; d = +m[3]; } else if ((m = t.match(/^(\d{2})(\d{2})(\d{4}|\d{2})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; } else return '';
+  if (y < 100) y += 2000;
+  if (mo < 1 || mo > 12 || d < 1 || d > new Date(y, mo, 0).getDate() || y < 2000 || y > 2100) return '';
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+/* بيحوّل <input type="date"> لزر حلو بيفتح الاختيار */
+function datePick(inp) {
+  inp.type = 'hidden';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dpBtn';
+  inp.after(btn);
+  const show = () => { btn.innerHTML = `📅 <b>${esc(dNice(inp.value))}</b>${inp.value ? `<small>${dueWords(inp.value)}</small>` : ''}`; btn.classList.toggle('ocr', inp.classList.contains('ocr')); };
+  inp.addEventListener('change', show); show();
+  btn.onclick = () => dateSheet(inp.value || today(), v => { inp.value = v; inp.classList.remove('ocr'); show(); });
+}
+const dueWords = s => { const d = daysTo(s); return d === 0 ? 'اليوم' : d === 1 ? 'بكرة' : d === -1 ? 'مبارح' : d > 0 ? `بعد ${d} ${d <= 10 ? 'أيام' : 'يوم'}` : `من ${-d} ${-d <= 10 ? 'أيام' : 'يوم'}`; };
+function dateSheet(val, onPick) {
+  let [y, m, d] = val.split('-').map(Number);
+  const Y0 = new Date().getFullYear() - 1, YS = Array.from({ length: 8 }, (_, i) => Y0 + i);
+  const sh = document.createElement('div'); sh.className = 'dpOv';
+  sh.innerHTML = `<div class="dpBox" role="dialog" aria-label="اختار التاريخ"><div class="dpTop"><b id="dpNow"></b><button type="button" class="btn ghost sm" data-dx>إلغاء</button></div>
+    <div class="dpQuick">${[['اليوم', 0, 0], ['بكرة', 1, 0], ['بعد أسبوع', 7, 0], ['بعد أسبوعين', 14, 0], ['بعد شهر', 0, 1], ['بعد شهرين', 0, 2]].map(([n, a, b]) => `<button type="button" data-q="${dAdd(a, b)}">${n}</button>`).join('')}</div>
+    <div class="dpWheels"><div class="dpCol" id="dpD"></div><div class="dpCol" id="dpM"></div><div class="dpCol" id="dpY"></div><div class="dpBand"></div></div>
+    <div class="dpHand"><input id="dpIn" inputmode="numeric" dir="ltr" placeholder="أو اكتبه: 25/1/2027" autocomplete="off"></div>
+    <button type="button" class="btn" id="dpOk" style="width:100%;min-height:52px;font-size:17px">تم</button></div>`;
+  document.body.appendChild(sh);
+  const H = 44, cols = { D: $('#dpD'), M: $('#dpM'), Y: $('#dpY') };
+  const fill = () => {
+    const dim = new Date(y, m, 0).getDate(); if (d > dim) d = dim;
+    cols.D.innerHTML = Array.from({ length: dim }, (_, i) => `<div class="dpIt" data-v="${i + 1}">${i + 1}</div>`).join('');
+    cols.M.innerHTML = MON_AR.map((n, i) => `<div class="dpIt" data-v="${i + 1}">${n}</div>`).join('');
+    cols.Y.innerHTML = YS.map(v => `<div class="dpIt" data-v="${v}">${v}</div>`).join('');
+  };
+  const cur = () => `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const label = () => { $('#dpNow').textContent = dNice(cur()) + ' · ' + dueWords(cur()); sh.querySelectorAll('.dpIt').forEach(e => e.classList.remove('on')); [['D', d], ['M', m], ['Y', y]].forEach(([k, v]) => { const e = cols[k].querySelector(`[data-v="${v}"]`); if (e) e.classList.add('on'); }); };
+  const place = (smooth) => { [['D', d - 1], ['M', m - 1], ['Y', YS.indexOf(y)]].forEach(([k, i]) => cols[k].scrollTo({ top: Math.max(0, i) * H, behavior: smooth ? 'smooth' : 'auto' })); label(); };
+  let lock = false;
+  const onScroll = k => { let t; return () => { if (lock) return; clearTimeout(t); t = setTimeout(() => {
+    const i = Math.round(cols[k].scrollTop / H), it = cols[k].children[Math.min(cols[k].children.length - 1, Math.max(0, i))]; if (!it) return;
+    const v = +it.dataset.v; if (k === 'D') d = v; if (k === 'M') m = v; if (k === 'Y') y = v;
+    if (k !== 'D') { const dim = new Date(y, m, 0).getDate(); if (cols.D.children.length !== dim) { lock = true; fill(); place(false); setTimeout(() => { lock = false; }, 60); } }
+    label(); $('#dpIn').value = ''; }, 90); }; };
+  Object.keys(cols).forEach(k => { cols[k].addEventListener('scroll', onScroll(k)); cols[k].addEventListener('click', e => { const it = e.target.closest('.dpIt'); if (it) cols[k].scrollTo({ top: [...cols[k].children].indexOf(it) * H, behavior: 'smooth' }); }); });
+  const setV = v => { [y, m, d] = v.split('-').map(Number); if (!YS.includes(y)) { YS.push(y); YS.sort(); } lock = true; fill(); place(true); setTimeout(() => { lock = false; }, 400); };
+  fill(); requestAnimationFrame(() => place(false));
+  sh.querySelector('.dpQuick').onclick = e => { const b = e.target.closest('[data-q]'); if (b) { setV(b.dataset.q); $('#dpIn').value = ''; } };
+  $('#dpIn').oninput = () => { const v = parseHandDate($('#dpIn').value); $('#dpIn').classList.toggle('bad', !!$('#dpIn').value && !v); if (v) setV(v); };
+  const end = () => sh.remove();
+  sh.onclick = e => { if (e.target === sh || e.target.closest('[data-dx]')) end(); };
+  $('#dpOk').onclick = () => { const hv = $('#dpIn').value.trim(); if (hv && !parseHandDate(hv)) return toast('التاريخ اللي كتبته مش صحيح: اكتبه زي 25/1/2027'); onPick(cur()); end(); };
+}
+
 /* ===== قراءة الشيك من الصورة (Tesseract، ببلاش وعلى الجهاز نفسه) ===== */
 let ocrP = null;
 const ocrLib = () => ocrP || (ocrP = (async () => {
@@ -1197,7 +1256,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.0.2';
+const APP_VER = '2.0.3';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
