@@ -757,11 +757,17 @@ function custSheet(id) {
     <div class="accb"><button class="btn" id="aDebt">➕ دين جديد عليه</button><button class="btn okb" id="aPay">💵 دفع</button></div>
     <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">🏦 دفع بشيك</button>
     ${c.phone && rem > 0 ? `<a class="btn ghost" style="width:100%;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(waLink(c.phone, remind))}">ذكّره بالباقي عالواتس</a>` : ''}
-    <h3 style="font-size:16px;margin:10px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليه')}`, true);
+    <h3 style="font-size:16px;margin:10px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليه')}
+    <button class="linkb" id="cuDel" style="margin-top:16px;color:var(--bad)">🗑 احذف هاد الزبون</button>`, true);
   const save = kind => async (amount, note) => { await DB.add('ledger', { customer_id: id, kind, amount, note: note || (kind === 'payment' ? 'دفعة' : 'دين') }); await loadData(); custSheet(id); if (S.tab === 'debts') pDebts(); toast(kind === 'payment' ? 'انسجلت الدفعة ✓' : 'انسجل الدين ✓'); };
   $('#aDebt').onclick = () => moveForm('debt', `➕ دين جديد على ${esc(c.name)}`, `الباقي عليه هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => custSheet(id));
   $('#aPay').onclick = () => moveForm('payment', `💵 ${esc(c.name)} دفع`, rem > 0 ? `الباقي عليه: <b>${esc(money(rem))}</b>` : '⚠️ ما عليه إشي هلق. إذا بدك تسجّل دين عليه اكبس «رجوع» واختار «دين جديد».', save('payment'), () => custSheet(id));
   $('#cuChq').onclick = () => chequeForm({ dir: 'in', customer_id: id });
+  $('#cuDel').onclick = async () => {
+    const warn = rem > 0 ? `⚠️ لسا عليه ${money(rem)}، وهاد الدين رح ينمسح معه.` : rem < 0 ? `⚠️ إله عندك ${money(-rem)}.` : '';
+    if (!await ask(`تحذف الزبون «${c.name}» وكل حركاته؟ ${warn} الفواتير القديمة بتضل بالمبيعات.`, 'احذف الزبون')) return;
+    try { await DB.del('customers', id); await loadData(); close(); if (S.tab === 'debts') pDebts(); toast('انحذف الزبون ✓'); } catch (err) { toast(err.message); }
+  };
   $('#mod').onclick = async e => { const b = e.target.closest('[data-dl]'); if (!b) return; const l = A.ledger.find(x => x.id === b.dataset.dl); if (!l || !await ask(`تحذف ${l.kind === 'debt' ? 'الدين' : 'الدفعة'} (${money(l.amount)})؟`, 'احذف')) return; await DB.del('ledger', l.id); await loadData(); custSheet(id); if (S.tab === 'debts') pDebts(); toast('انحذفت ✓'); };
 }
 
@@ -1272,7 +1278,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.1.0';
+const APP_VER = '2.1.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
