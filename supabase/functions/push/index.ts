@@ -22,13 +22,23 @@ async function vapid() {
 }
 
 type Msg = { title: string; body: string; tag: string; url?: string };
+// مين بيحقله يستقبل: بس الأجهزة المفعّلة لهاد المشترك. إذا انوقف الجهاز أو انحذف (انتهى الاشتراك) بيوقف يوصله
+// جهاز صاحب بيّاع (vendor) بيستقبل بس إذا vendor_notify = true
+async function receivers() {
+  const { data: ds } = await sb.from("devices").select("device_id, user_id, approved");
+  const { data: vs } = await sb.from("vendors").select("user_id");
+  const vend = new Set((vs || []).map(v => v.user_id));
+  const vOk = (await getS("vendor_notify")) === true;
+  return new Set((ds || []).filter(d => vend.has(d.user_id) ? vOk : d.approved).map(d => d.device_id));
+}
 async function send(msg: Msg, only?: string, skipDevice?: string, logged?: boolean) {
   // كل إشعار عام بيتسجّل عشان تطبيق الأندرويد يسحبه لحاله بالخلفية
   if (!only && !logged) await sb.from("push_log").insert({ title: msg.title, body: msg.body, tag: msg.tag, pushed: true });
   await vapid();
-  let q = sb.from("push_subs").select("endpoint, sub"); if (only) q = q.eq("endpoint", only);
+  let q = sb.from("push_subs").select("endpoint, sub, device"); if (only) q = q.eq("endpoint", only);
   if (skipDevice) q = q.neq("device", skipDevice); // اللي عمل العملية ما بيوصله إشعار عن حاله
-  const { data } = await q; const subs = data || [];
+  const { data } = await q; const ok = only ? null : await receivers();
+  const subs = (data || []).filter(x => !ok || ok.has(x.device));
   const res = await Promise.allSettled(subs.map(s => webpush.sendNotification(s.sub, JSON.stringify({ url: SITE, ...msg }), { TTL: 86400, urgency: "high" })));
   const dead: string[] = [];
   res.forEach((r, i) => { if (r.status === "rejected") { const c = (r.reason && r.reason.statusCode) || 0; if (c === 404 || c === 410) dead.push(subs[i].endpoint); } });
@@ -126,10 +136,7 @@ Deno.serve(async req => {
     if (op === "feed") { // تطبيق الأندرويد: بيعطي رقم الجهاز وآخر إشعار وصله
       const dv = String(b.device || u.searchParams.get("device") || req.headers.get("x-device-id") || "");
       if (dv.length < 8) return J({ error: "device" }, 400);
-      const { data: ds } = await sb.from("devices").select("user_id, approved").eq("device_id", dv);
-      let ok = (ds || []).some(d => d.approved);
-      if (!ok && ds && ds.length) { const { data: vs } = await sb.from("vendors").select("user_id").in("user_id", ds.map(d => d.user_id)); ok = !!(vs && vs.length); }
-      if (!ok) return J({ error: "not approved" }, 403);
+      if (!(await receivers()).has(dv)) return J({ error: "not approved" }, 403); // جهاز مش مفعّل أو اشتراك منتهي
       const since = +(b.since ?? u.searchParams.get("since") ?? 0);
       if (!since) { const { data: l } = await sb.from("push_log").select("id").order("id", { ascending: false }).limit(1); return J({ last: l && l[0] ? l[0].id : 0, items: [] }); }
       const { data: it } = await sb.from("push_log").select("id, title, body, tag").gt("id", since).eq("pushed", true).neq("device", dv).gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id").limit(10);
