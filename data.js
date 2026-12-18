@@ -23,14 +23,53 @@ window.DB = (() => {
   function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }
   function chk(r) { if (r.error) throw new Error(r.error.message); return r.data; }
 
+  /* ===== البيع بدون نت =====
+     كل إشي بيجي من السيرفر بنحفظ نسخة منه على الجهاز. إذا ما في نت: بنقرأ من النسخة،
+     والعمليات (بيع، ديون، أصناف…) بتنحفظ بطابور على الجهاز وبترتفع لحالها أول ما يرجع النت */
+  const OUTK = 'bayya3_outbox', CK = t => 'bayya3_c_' + t, UK = 'bayya3_user';
+  const isNet = e => !navigator.onLine || /failed to fetch|networkerror|load failed|network request|fetch failed|err_internet|timed? ?out/i.test(String(e && e.message || e));
+  const cGet = t => { try { return JSON.parse(localStorage.getItem(CK(t)) || 'null'); } catch (e) { return null; } };
+  const cSet = (t, v) => { try { localStorage.setItem(CK(t), JSON.stringify(v)); } catch (e) {} };
+  const outbox = () => { try { return JSON.parse(localStorage.getItem(OUTK) || '[]'); } catch (e) { return []; } };
+  const outSave = L => { try { localStorage.setItem(OUTK, JSON.stringify(L)); } catch (e) {} status(); };
+  const queue = o => outSave([...outbox(), { ...o, at: new Date().toISOString() }]);
+  let OFF = false, SYNCING = false; const LST = [];
+  function status() { const st = { offline: OFF || !navigator.onLine, pending: outbox().length, syncing: SYNCING }; LST.forEach(f => { try { f(st); } catch (e) {} }); }
+  async function online(fn, offFn) {
+    if (navigator.onLine) { try { const r = await fn(); if (OFF) { OFF = false; status(); } return r; } catch (e) { if (!isNet(e)) throw e; } }
+    OFF = true; const r = offFn(); status(); return r;
+  }
+  const cMut = (t, f) => { const L = cGet(t) || []; const r = f(L); cSet(t, L); return r; };
+  async function sync() {
+    if (!LIVE || SYNCING || !navigator.onLine || !outbox().length) return 0;
+    SYNCING = true; status(); let done = 0;
+    try {
+      while (outbox().length) {
+        const o = outbox()[0];
+        try {
+          if (o.op === 'add') chk(await sb.from(o.t).insert(o.row));
+          else if (o.op === 'put') chk(await sb.from(o.t).update(o.patch).eq('id', o.id));
+          else if (o.op === 'del') chk(await sb.from(o.t).delete().eq('id', o.id));
+          else if (o.op === 'rpc') chk(await sb.rpc(o.fn, o.args));
+          else if (o.op === 'settings') chk(await sb.from('settings').update(o.patch).not('id', 'is', null));
+        } catch (e) {
+          if (isNet(e)) { OFF = true; break; }
+          if (!/duplicate key/i.test(e.message)) { try { const F = JSON.parse(localStorage.getItem(OUTK + '_failed') || '[]'); F.push({ ...o, err: e.message }); localStorage.setItem(OUTK + '_failed', JSON.stringify(F)); } catch (x) {} }
+        }
+        const L = outbox(); if (L.length && L[0].at === o.at && L[0].op === o.op) L.shift(); outSave(L); done++;
+      }
+    } finally { SYNCING = false; if (done && navigator.onLine) OFF = false; status(); }
+    return done;
+  }
+
   async function init() {
     if (!LIVE) return;
-    await new Promise((res, rej) => {
-      const s = document.createElement('script');
-      s.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
-      s.onload = res; s.onerror = () => rej(new Error('ما قدرنا نتصل بالسيرفر، تأكد من الإنترنت'));
-      document.head.appendChild(s);
-    });
+    const load1 = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => { s.remove(); rej(); }; document.head.appendChild(s); });
+    // من نفس الموقع أول (بيشتغل بدون نت)، وإذا مش موجود من jsdelivr
+    try { await load1('supabase.min.js'); } catch (e) { try { await load1('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js'); } catch (e2) { throw new Error('ما قدرنا نتصل بالسيرفر، تأكد من الإنترنت'); } }
+    window.addEventListener('online', () => { sync().then(n => { if (n && window.onDBSynced) window.onDBSynced(n); }); status(); });
+    window.addEventListener('offline', () => { OFF = true; status(); });
+    setInterval(() => { if (outbox().length && navigator.onLine) sync().then(n => { if (n && window.onDBSynced) window.onDBSynced(n); }); }, 30000);
     RECOVERY = /type=(recovery|invite)/.test(location.hash); // رابط نسيت كلمة السر أو دعوة مشترك جديد
     sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { global: { headers: { 'x-device-id': DEVICE } } });
     sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { RECOVERY = true; if (window.render) window.render(); } });
@@ -76,6 +115,35 @@ window.DB = (() => {
     if (o.pay_method === 'debt') d.ledger.push({ id: uid(), customer_id: cu.id, kind: 'debt', amount: total, note: 'فاتورة #' + o.number, created_at: o.created_at });
     save(); return o;
   }
+  function offPos(p) { // بيعة بدون نت: من نسخة الأصناف اللي عالجهاز
+    if (!p.items || !p.items.length) throw new Error('الفاتورة فاضية');
+    const prods = cGet('products') || [], custs = cGet('customers') || [];
+    let sub = 0; const items = [];
+    for (const it of p.items) { const pr = prods.find(x => x.id === it.product_id); if (!pr) throw new Error('صنف مش موجود'); const q = Math.max(0.001, r3(it.qty)); pr.stock = r3(pr.stock - q); sub += pr.price * q; items.push({ product_id: pr.id, name: pr.name, unit: pr.unit, price: pr.price, cost: pr.cost, qty: q }); }
+    cSet('products', prods); sub = r2(sub);
+    const disc = Math.min(sub, Math.max(0, +p.discount || 0)), total = r2(sub - disc), cu = p.customer_id ? custs.find(c => c.id === p.customer_id) : null;
+    const meth = p.method === 'debt' ? 'debt' : p.method === 'card' ? 'card' : 'cash';
+    if (meth === 'debt' && !cu) throw new Error('اختار الزبون اللي بدو ياخد دين');
+    const o = { id: uid(), shop_id: p.shop_id, number: 'بدون نت', created_at: new Date().toISOString(), source: p.source || 'pos', customer_name: cu ? cu.name : 'زبون المحل', phone: cu ? cu.phone : '', items, subtotal: sub, discount: disc, total, pay_method: meth, customer_id: cu ? cu.id : null, status: 'done', _off: true };
+    cMut('orders', L => L.unshift(o));
+    if (meth === 'debt') cMut('ledger', L => L.unshift({ id: 'off-' + o.id, customer_id: cu.id, kind: 'debt', amount: total, note: 'فاتورة (بدون نت)', created_at: o.created_at, _off: true }));
+    queue({ op: 'rpc', fn: 'pos_sale', args: { p: { ...p, day: p.day || dstr(new Date()) } }, local: o.id });
+    return o;
+  }
+  function offUndo(id, drop) { // إلغاء بيعة على النسخة اللي عالجهاز
+    const orders = cGet('orders') || [], o = orders.find(x => x.id === id); if (!o) return;
+    const prods = cGet('products') || []; o.items.forEach(i => { const pr = prods.find(x => x.id === i.product_id); if (pr) pr.stock = r3(+pr.stock + +i.qty); }); cSet('products', prods);
+    if (drop) cSet('orders', orders.filter(x => x.id !== id)); else { o.status = 'cancelled'; cSet('orders', orders); }
+    cMut('ledger', L => { const i = L.findIndex(l => l.id === 'off-' + id || (o.pay_method === 'debt' && l.customer_id === o.customer_id && l.note === 'فاتورة #' + o.number)); if (i >= 0) L.splice(i, 1); });
+  }
+  function offPurchase(p) {
+    const prods = cGet('products') || []; let total = 0; const items = [];
+    for (const it of (p.items || [])) { const pr = prods.find(x => x.id === it.product_id); const q = r3(it.qty), c = +it.cost || 0; if (!pr || q <= 0) continue; pr.stock = r3(+pr.stock + q); if (c > 0) pr.cost = c; total += q * c; items.push({ product_id: pr.id, name: pr.name, unit: pr.unit, qty: q, cost: c }); }
+    if (!(p.supplier || '').trim()) throw new Error('اكتب اسم المورد');
+    cSet('products', prods);
+    const row = { id: uid(), shop_id: p.shop_id, supplier: p.supplier.trim(), items, total: r2(total), paid: r2(+p.paid || 0), note: p.note || '', created_at: new Date().toISOString(), _off: true };
+    cMut('purchases', L => L.unshift(row)); queue({ op: 'rpc', fn: 'add_purchase', args: { p } }); return row;
+  }
   function localPurchase(p) {
     const d = load(); let total = 0; const items = [];
     if (!p.shop_id) throw new Error('اختار المحل');
@@ -101,33 +169,44 @@ window.DB = (() => {
     LIVE, init,
     async all(t) {
       const [c, a] = ORDER[t];
-      if (LIVE) return chk(await sb.from(t).select('*').order(c, { ascending: a }));
+      if (LIVE) {
+        if (outbox().length && navigator.onLine) await sync(); // ارفع اللي ناطر قبل ما نجيب جديد
+        return online(async () => { const r = chk(await sb.from(t).select('*').order(c, { ascending: a })); cSet(t, r); return r; }, () => cGet(t) || []);
+      }
       return load()[t].slice().sort((x, y) => String(x[c]).localeCompare(String(y[c]), 'ar', { numeric: true }) * (a ? 1 : -1));
     },
     async add(t, row) {
-      if (LIVE) return chk(await sb.from(t).insert(row).select().single());
+      if (LIVE) { row = { id: row.id || uid(), ...row }; return online(async () => chk(await sb.from(t).insert(row).select().single()), () => { const r = { created_at: new Date().toISOString(), ...row, _off: true }; cMut(t, L => L.unshift(r)); queue({ op: 'add', t, row }); return r; }); }
       const r = { id: uid(), created_at: new Date().toISOString(), ...row };
       load()[t].push(r); save(); return r;
     },
     async put(t, id, patch) {
-      if (LIVE) return chk(await sb.from(t).update(patch).eq('id', id).select().single());
+      if (LIVE) return online(async () => chk(await sb.from(t).update(patch).eq('id', id).select().single()), () => { const r = cMut(t, L => { const x = L.find(y => y.id === id); if (x) Object.assign(x, patch); return x; }); const Q = outbox(), a = Q.find(o => o.op === 'add' && o.t === t && o.row.id === id); if (a) { Object.assign(a.row, patch); outSave(Q); } else queue({ op: 'put', t, id, patch }); return r || { id, ...patch }; });
       const r = load()[t].find(x => x.id === id); Object.assign(r, patch); save(); return r;
     },
     async del(t, id) {
-      if (LIVE) { chk(await sb.from(t).delete().eq('id', id)); return; }
+      if (LIVE) return online(async () => { chk(await sb.from(t).delete().eq('id', id)); }, () => { cMut(t, L => { const i = L.findIndex(y => y.id === id); if (i >= 0) L.splice(i, 1); }); const Q = outbox(), i = Q.findIndex(o => o.op === 'add' && o.t === t && o.row.id === id); if (i >= 0) { Q.splice(i, 1); outSave(Q); } else queue({ op: 'del', t, id }); });
       const d = load(); d[t] = d[t].filter(x => x.id !== id); save();
     },
     async settings() {
-      if (LIVE) return chk(await sb.from('settings').select('*').limit(1).maybeSingle()) || {}; // كل مشترك بيشوف إعداداته بس
+      if (LIVE) return online(async () => { const r = chk(await sb.from('settings').select('*').limit(1).maybeSingle()) || {}; cSet('settings', r); return r; }, () => cGet('settings') || {}); // كل مشترك بيشوف إعداداته بس
       return load().settings;
     },
     async saveSettings(p) {
-      if (LIVE) return chk(await sb.from('settings').update(p).not('id', 'is', null).select().single());
+      if (LIVE) return online(async () => chk(await sb.from('settings').update(p).not('id', 'is', null).select().single()), () => { const r = { ...(cGet('settings') || {}), ...p }; cSet('settings', r); queue({ op: 'settings', patch: p }); return r; });
       Object.assign(load().settings, p); save(); return load().settings;
     },
-    async posSale(p) { if (LIVE) return chk(await sb.rpc('pos_sale', { p })); return localPos(p); },
-    async cancelSale(id) { if (LIVE) return chk(await sb.rpc('cancel_sale', { oid: id })); return localCancel(id); },
-    async purchase(p) { if (LIVE) return chk(await sb.rpc('add_purchase', { p })); return localPurchase(p); },
+    async posSale(p) { if (LIVE) return online(async () => chk(await sb.rpc('pos_sale', { p })), () => offPos(p)); return localPos(p); },
+    async cancelSale(id) {
+      if (!LIVE) return localCancel(id);
+      const Q = outbox(), i = Q.findIndex(o => o.op === 'rpc' && o.fn === 'pos_sale' && o.local === id);
+      if (i >= 0) { Q.splice(i, 1); outSave(Q); offUndo(id, true); return; } // بيعة لسا ما ارتفعت: منشيلها من الطابور
+      return online(async () => chk(await sb.rpc('cancel_sale', { oid: id })), () => { offUndo(id, false); queue({ op: 'rpc', fn: 'cancel_sale', args: { oid: id } }); });
+    },
+    async purchase(p) { if (LIVE) return online(async () => chk(await sb.rpc('add_purchase', { p })), () => offPurchase(p)); return localPurchase(p); },
+    onStatus(f) { LST.push(f); status(); },
+    sync,
+    pending: () => outbox().length,
     async upload(file) {
       const blob = await shrink(file);
       if (!LIVE) return toDataURL(blob);
@@ -137,8 +216,12 @@ window.DB = (() => {
     },
     async user() {
       if (!LIVE) return { demo: true };
-      const { data } = await sb.auth.getSession();
-      if (!data.session) return null;
+      const cachedU = () => { try { const u = JSON.parse(localStorage.getItem(UK) || 'null'); return u ? { ...u, offline: true } : null; } catch (e) { return null; } };
+      try { return await window.DB._userOnline(); } catch (e) { if (isNet(e)) { OFF = true; status(); return cachedU(); } throw e; }
+    },
+    async _userOnline() {
+      const { data, error } = await sb.auth.getSession();
+      if (!data.session) { if ((error && isNet(error)) || !navigator.onLine) throw new Error('Failed to fetch'); return null; }
       const email = data.session.user.email;
       const acct = chk(await sb.rpc('my_account')) || {};
       const dv = chk(await sb.rpc('device_hello', { lbl: devLabel() })) || {};
@@ -148,10 +231,11 @@ window.DB = (() => {
       if (!acct.active) return { expired: true, acct, email };
       if (!dv.ok) return { locked: true, code: dv.code || '', email };
       const ok = chk(await sb.rpc('is_admin'));
+      if (ok) { try { localStorage.setItem(UK, JSON.stringify({ id: data.session.user.id, email, vendor: false, acct })); } catch (e) {} }
       return ok ? Object.assign(data.session.user, { vendor: false, acct }) : { notAdmin: true, email };
     },
     async login(email, password) { chk(await sb.auth.signInWithPassword({ email, password })); },
-    async logout() { if (LIVE) await sb.auth.signOut(); },
+    async logout() { if (LIVE) { try { localStorage.removeItem(UK); } catch (e) {} await sb.auth.signOut(); } },
     async devices() { return chk(await sb.rpc('device_list')) || []; },
     async deviceSet(id, ok) { chk(await sb.rpc('device_set', { did: id, ok })); },
     // لوحة الشركة (صاحب بيّاع)

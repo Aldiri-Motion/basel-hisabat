@@ -208,7 +208,7 @@ async function bgSync() {
   } catch (e) {} finally { syncing = false; }
 }
 function showTab(quiet) {
-  const p = $('#panel'); if (!p) return;
+  const p = $('#panel'); if (!p) return; netDraw();
   p.onclick = null; p.onchange = null; p.oninput = null;
   const needShop = ['sales', 'debts', 'purch', 'products', 'cats', 'creds', 'checks'];
   if (S.shop === 'all' && needShop.includes(S.tab)) {
@@ -274,6 +274,7 @@ async function render() {
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
       <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
+      <div id="netBar" class="netbar hide"></div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
       ${S.shops.length > 1 && !S.companyOnly && S.tab !== 'company' ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
       <div id="panel"></div>
@@ -1276,7 +1277,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.1.3';
+const APP_VER = '2.2.0';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1776,6 +1777,20 @@ function devForm(t) {
     try { await DB.vDevice(b.dataset.dv, b.dataset.ok === 'x' ? null : b.dataset.ok === '1'); toast('تمام ✓'); VT = await DB.vTenants(); const t2 = VT.find(x => x.id === t.id); close(); if (t2) devForm(t2); if (S.tab === 'company') pCompany(); } catch (err) { toast(err.message); }
   };
 }
+
+/* ===== بدون نت: شريط الحالة ===== */
+let NET = { offline: false, pending: 0, syncing: false };
+function netDraw() {
+  const b = document.getElementById('netBar'); if (!b) return;
+  const { offline, pending, syncing } = NET;
+  if (!offline && !pending) { b.className = 'netbar hide'; b.innerHTML = ''; return; }
+  b.className = 'netbar ' + (offline ? 'off' : 'up');
+  b.innerHTML = offline
+    ? `📴 <b>ما في نت</b> — كمّل شغلك عادي${pending ? `، و<b>${pending}</b> ${pending === 1 ? 'عملية بتستنّى' : 'عمليات بتستنّى'} ترتفع لحالها أول ما يرجع النت` : '، وكل إشي بيرتفع لحاله أول ما يرجع النت'}`
+    : `🔄 ${syncing ? 'عم نرفع' : 'بتستنّى ترفع'} <b>${pending}</b> ${pending === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت…`;
+}
+if (DB.onStatus) DB.onStatus(st => { NET = st; netDraw(); });
+window.onDBSynced = async n => { toast(`✅ رفعنا ${n} ${n === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت`); try { await refresh(); await loadData(); showTab(true); } catch (e) {} };
 
 /* ===================== تشغيل ===================== */
 function applyTheme() { const c = S.set.color && S.set.color !== '#1f6f4a' ? S.set.color : '#981c24'; document.documentElement.style.setProperty('--c', c); document.documentElement.style.setProperty('--c2', c === '#981c24' ? '#731319' : c); document.title = (S.set.business_name || '') + ' — الحسابات'; }
