@@ -1197,7 +1197,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.0.1';
+const APP_VER = '2.0.2';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1209,11 +1209,43 @@ const notesSince = (info, from, to) => (info.log || []).filter(l => verCmp(l.v, 
 const notesHtml = L => L.map(l => `<div class="vlog"><b>نسخة ${esc(l.v)}</b> <small class="muted">${esc(l.date || '')}</small><ul>${(l.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('');
 async function applyUpdate() {
   if (S.ticket && S.ticket.length && !(await ask('في فاتورة مفتوحة لسا ما خلصت. إذا حدّثت هلق بتنمسح الفاتورة المفتوحة بس (المبيعات المحفوظة ما بتنلمس). بدك تكمّل؟', 'حدّث'))) return;
-  toast('عم نحدّث…');
-  try { await Promise.all(['./', 'index.html', 'app.js', 'data.js', 'config.js', 'sw.js'].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); } catch (e) {}
-  try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
-  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
-  location.reload();
+  const info = VERINFO || await fetchVer() || { version: '', log: [] };
+  const notes = notesSince(info, APP_VER, info.version).flatMap(l => l.notes || []);
+  // المدة حسب التفاصيل: نص دقيقة لكل ميزة، أقل إشي دقيقة وأكتر إشي دقيقتين
+  const DUR = Math.min(120, Math.max(60, notes.length * 30)) * 1000;
+  const steps = [[0, 'بجهّز التحديث…'], [8, 'بحمّل النسخة الجديدة من بيّاع…'], [22, 'بتأكد إن بياناتك محفوظة (الأصناف، المبيعات، الديون)…'], [35, null], [92, 'بلمسات أخيرة…']];
+  const b = document.getElementById('updBar'); if (b) b.remove();
+  const ov = document.createElement('div'); ov.id = 'updOv';
+  ov.innerHTML = `<div class="uo-box"><div class="uo-logo">${logoImg('lmark')}</div><h2>بيّاع عم يتحدّث${info.version ? ' لنسخة <bdi dir="ltr">' + esc(info.version) + '</bdi>' : ''}</h2>
+    <div class="uo-pct"><b id="uoP">0</b>٪</div><div class="uo-bar"><i id="uoB"></i></div><div class="uo-st" id="uoS">بجهّز التحديث…</div>
+    ${notes.length ? `<div class="uo-list"><b>الجديد:</b>${notes.map((n, i) => `<div class="uo-it" data-i="${i}"><span class="uo-ck">○</span><span>${esc(n)}</span></div>`).join('')}</div>` : ''}
+    <p class="muted" style="margin:6px 0 0">🔒 بياناتك محفوظة على السيرفر وما بتنلمس. خلّي بيّاع مفتوح لحد ما يخلص.</p></div>`;
+  document.body.appendChild(ov);
+  // الشغل الحقيقي بيصير بالأول، والعداد بيكمّل بهدوء
+  const work = (async () => {
+    try { await Promise.all(['./', 'index.html', 'app.js', 'data.js', 'config.js', 'sw.js', 'version.json'].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); } catch (e) {}
+    try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+    try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
+  })();
+  const t0 = Date.now();
+  await new Promise(done => {
+    const tick = () => {
+      const p = Math.min(100, Math.floor((Date.now() - t0) / DUR * 100));
+      $('#uoP').textContent = p; $('#uoB').style.width = p + '%';
+      let st = steps.filter(s => p >= s[0]).pop()[1];
+      if (st === null) { // تركيب الميزات وحدة وحدة
+        const k = notes.length ? Math.min(notes.length - 1, Math.floor((p - 35) / (57 / notes.length))) : -1;
+        st = k >= 0 ? 'بركّب: ' + notes[k] : 'بحدّث الشاشات…';
+        document.querySelectorAll('.uo-it').forEach(el => { const i = +el.dataset.i; el.classList.toggle('done', i < k); el.classList.toggle('now', i === k); el.querySelector('.uo-ck').textContent = i < k ? '✓' : i === k ? '⏳' : '○'; });
+      } else if (p >= 92) document.querySelectorAll('.uo-it').forEach(el => { el.classList.add('done'); el.classList.remove('now'); el.querySelector('.uo-ck').textContent = '✓'; });
+      $('#uoS').textContent = p >= 100 ? '✅ خلص التحديث' : st;
+      if (p >= 100) return done();
+      setTimeout(tick, 200);
+    };
+    tick();
+  });
+  await work;
+  setTimeout(() => location.reload(), 900);
 }
 function updBar(info) {
   let b = document.getElementById('updBar');
