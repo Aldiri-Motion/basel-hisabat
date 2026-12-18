@@ -120,6 +120,8 @@ async function tick() {
   const { data: st } = await sb.from("push_prod").select("product_id, level");
   const prev = new Map((st || []).map(x => [x.product_id, x.level]));
   const up: { product_id: string; level: string }[] = [], clear: string[] = [];
+  const in2 = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
+  const { data: cqs } = await sb.from("cheques").select("shop_id, dir, party, amount, due_date, number").eq("status", "pending").lte("due_date", in2).order("due_date");
 
   for (const t of T) {
     const mineP = P.filter(p => shopT.get(p.shop_id) === t.id);
@@ -153,6 +155,13 @@ async function tick() {
       await setS(dk, today());
       const lim = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
       const ex = mineP.filter(p => p.expiry && +p.stock > 0 && p.expiry <= lim).sort((a, b) => a.expiry < b.expiry ? -1 : 1);
+      // الشيكات المستحقة اليوم/بكرة/بعده أو اللي فات تاريخها
+      const cq = (cqs || []).filter(q => shopT.get(q.shop_id) === t.id);
+      if (cq.length) {
+        const tIn = cq.filter(q => q.dir === "in").reduce((s, q) => s + +q.amount, 0), tOut = cq.filter(q => q.dir === "out").reduce((s, q) => s + +q.amount, 0);
+        const late = cq.filter(q => q.due_date < today()).length;
+        await send({ title: `🏦 ${cq.length} ${cq.length === 1 ? "شيك" : "شيكات"} ${late ? "تاريخها فات أو " : ""}بتستحق خلال يومين`, body: [tIn ? `إلك: ${fq(tIn)} ₪` : "", tOut ? `عليك: ${fq(tOut)} ₪` : "", list(cq.map(q => `${q.dir === "in" ? "من" : "لـ"} ${q.party || "—"} ${fq(q.amount)} ₪ (${q.due_date})`), 3)].filter(Boolean).join("\n"), tag: "cheques" }, { tenant: t.id }, w);
+      }
       if (ex.length) await send({ title: "📅 بيّاع: تواريخ قرّبت تنتهي", body: list(ex.map(p => `${p.name} (${p.expiry})`)), tag: "expiry" }, { tenant: t.id }, w);
       const left = Math.round((Date.parse(t.ends_at) - Date.parse(today())) / 864e5);
       if (t.status === "active" && [7, 3, 1, 0].includes(left)) {

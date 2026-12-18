@@ -8,7 +8,7 @@ window.DB = (() => {
 
   const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
     : Date.now().toString(36) + Math.random().toString(36).slice(2);
-  const ORDER = { shops: ['sort', true], categories: ['sort', true], products: ['name', true], orders: ['created_at', false], entries: ['day', false], customers: ['name', true], ledger: ['created_at', false], purchases: ['created_at', false] };
+  const ORDER = { shops: ['sort', true], categories: ['sort', true], products: ['name', true], orders: ['created_at', false], entries: ['day', false], customers: ['name', true], ledger: ['created_at', false], purchases: ['created_at', false], creditors: ['name', true], cred_ledger: ['created_at', false], cheques: ['due_date', true] };
   const r3 = n => Math.round((+n || 0) * 1000) / 1000;
   const r2 = n => Math.round((+n || 0) * 100) / 100;
   const dstr = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -17,6 +17,7 @@ window.DB = (() => {
     if (mem) return mem;
     try { const s = localStorage.getItem(KEY); if (s) mem = JSON.parse(s); } catch (e) {}
     if (!mem) { mem = seed(); save(); }
+    ['creditors', 'cred_ledger', 'cheques'].forEach(k => { if (!Array.isArray(mem[k])) mem[k] = []; }); // جداول الدائنين والشيكات
     return mem;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {} }

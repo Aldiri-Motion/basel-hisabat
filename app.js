@@ -8,7 +8,7 @@ const OWNER = ['سحب صاحب المحل', 'إيداع من صاحب المح�
 const UNITS = ['حبة', 'علبة', 'كروز', 'كيلو', 'كيس', 'كرتونة', 'باكيت', 'لتر'];
 const PERIODS = [['today', 'اليوم'], ['week', 'هالأسبوع'], ['month', 'هالشهر'], ['year', 'هالسنة'], ['all', 'كل الوقت']];
 const S = { set: {}, shops: [], cats: [], prods: [], shop: null, tab: 'home', period: 'month', ticket: [], tMethod: 'cash', tCust: '', tDisc: 0, salesMode: 'day', dayQty: {} };
-const A = { orders: [], entries: [], custs: [], ledger: [], purch: [] };
+const A = { orders: [], entries: [], custs: [], ledger: [], purch: [], creds: [], cledger: [], cheques: [] };
 const PH = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#eee"/><path d="M30 65 L45 48 L55 58 L62 50 L72 65Z" fill="#ccc"/><circle cx="62" cy="36" r="6" fill="#ccc"/></svg>');
 
 const r2 = n => Math.round((+n || 0) * 100) / 100;
@@ -154,6 +154,8 @@ const ICO = {
   truck: '<path d="M1 4h13v11H1zM14 8h4l3 3v4h-7"/><circle cx="5.5" cy="18" r="2"/><circle cx="17.5" cy="18" r="2"/>',
   folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   coins: '<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3"/>',
+  cheque: '<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 10h6M6 14h4M15 14h3"/>',
+  hand: '<path d="M7 11V7a2 2 0 0 1 4 0v4"/><path d="M11 10V5a2 2 0 0 1 4 0v5"/><path d="M15 10V7a2 2 0 0 1 4 0v7a7 7 0 0 1-7 7h-1a7 7 0 0 1-6-3.4L3 14a2 2 0 0 1 3.4-2.1L7 13"/>',
   swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>',
   building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21c0-3-1.8-5.6-4.5-6.6"/>',
@@ -166,7 +168,7 @@ const ic = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stro
 const NAV = [
   { g: 'كل يوم', items: [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['close', 'جرد اليوم', 'check'], ['reports', 'التقارير', 'bars']] },
   { g: 'البضاعة', items: [['stock', 'البضاعة (المخزون)', 'box'], ['products', 'الأصناف', 'tag'], ['purch', 'المشتريات', 'truck'], ['cats', 'التصنيفات', 'folder']] },
-  { g: 'الفلوس', items: [['coll', 'التحصيلات', 'coins'], ['cash', 'المدخلات والمخرجات', 'swap'], ['debts', 'الديون', 'users']] },
+  { g: 'الفلوس', items: [['coll', 'التحصيلات', 'coins'], ['cash', 'المدخلات والمخرجات', 'swap'], ['debts', 'الديون (الزباين)', 'users'], ['creds', 'الدائنين', 'hand'], ['checks', 'الشيكات', 'cheque']] },
   { g: '', items: [['settings', 'الإعدادات', 'gear']] }
 ];
 const BOTTOM = [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['stock', 'البضاعة', 'box'], ['close', 'الجرد', 'check']];
@@ -208,11 +210,11 @@ async function bgSync() {
 function showTab(quiet) {
   const p = $('#panel'); if (!p) return;
   p.onclick = null; p.onchange = null; p.oninput = null;
-  const needShop = ['sales', 'debts', 'purch', 'products', 'cats'];
+  const needShop = ['sales', 'debts', 'purch', 'products', 'cats', 'creds', 'checks'];
   if (S.shop === 'all' && needShop.includes(S.tab)) {
     p.innerHTML = `<div class="pick"><h2 style="font-size:22px">هاد القسم لكل محل لحاله</h2><p class="muted">اختار المحل:</p>${S.shops.map(s => `<button class="btn" data-go="${esc(s.id)}" style="min-height:56px;font-size:18px">${esc(s.name)}</button>`).join('')}</div>`;
     p.onclick = e => { const b = e.target.closest('[data-go]'); if (b) { S.shop = b.dataset.go; render(); } };
-  } else ({ company: pCompany, home: pHome, sales: pSales, close: pClose, coll: pColl, cash: pCash, debts: pDebts, purch: pPurch, stock: pStock, products: pProducts, cats: pCats, settings: pSettings, reports: pReports })[S.tab]();
+  } else ({ company: pCompany, home: pHome, sales: pSales, close: pClose, coll: pColl, cash: pCash, debts: pDebts, purch: pPurch, stock: pStock, products: pProducts, cats: pCats, creds: pCreds, checks: pCheques, settings: pSettings, reports: pReports })[S.tab]();
   if (!quiet) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
 }
 
@@ -290,7 +292,7 @@ async function render() {
   pushRefresh().finally(() => setTimeout(dailyAlertNotify, 1500));
   startUpdateChecks();
 }
-async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases'].map(t => DB.all(t))); }
+async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch, A.creds, A.cledger, A.cheques] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases', 'creditors', 'cred_ledger', 'cheques'].map(t => DB.all(t).catch(() => []))); }
 const periodChips = () => `<div class="chips" style="margin-bottom:14px" id="perC">${PERIODS.map(([k, n]) => `<button class="chip ${S.period === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>`;
 const bindPeriod = fn => { $('#perC').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { S.period = b.dataset.per; fn(); } }; };
 
@@ -734,12 +736,196 @@ function custSheet(id) {
     <div class="card kpi" style="margin-bottom:12px"><div class="l">${b >= 0 ? 'عليه' : 'إله'}</div><div class="v" style="color:${b > 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(money(Math.abs(b)))}</div></div>
     <form id="lf" style="display:grid;gap:10px;margin-bottom:12px"><div class="grid2"><label>المبلغ<input name="amount" type="number" min="0.1" step="0.1" required></label><label>ملاحظة<input name="note" placeholder="اختياري"></label></div>
       <div class="row"><button class="btn" data-k="payment" style="flex:1">سجّل دفعة</button><button class="btn ghost" data-k="debt" style="flex:1">سجّل دين جديد</button></div></form>
+    <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">🏦 استلمت منه شيك</button>
     ${c.phone && b > 0 ? `<a class="btn ghost" style="width:100%;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(waLink(c.phone, remind))}">ذكّره بالدين عالواتس</a>` : ''}
     <h3 style="font-size:16px;margin:6px 0">الحركات</h3>
     ${L.length ? L.map(l => `<div class="sum" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${l.kind === 'debt' ? 'دين' : 'دفعة'} · ${esc(l.note || '')}<br><small class="muted">${esc(fdate(l.created_at))}</small></span><b class="price" style="color:${l.kind === 'debt' ? 'var(--bad)' : 'var(--ok)'}">${l.kind === 'debt' ? '+' : '−'} ${esc(money(l.amount))}</b></div>`).join('') : '<p class="muted">ما في حركات</p>'}`, true);
+  $('#cuChq').onclick = () => chequeForm({ dir: 'in', customer_id: id });
   let kind = 'payment';
   $$('#lf [data-k]').forEach(btn => btn.onclick = () => { kind = btn.dataset.k; });
   $('#lf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('ledger', { customer_id: id, kind, amount: r2(f.amount), note: f.note || (kind === 'payment' ? 'دفعة' : 'دين') }); await loadData(); custSheet(id); pDebts(); toast(kind === 'payment' ? 'انسجلت الدفعة' : 'انسجل الدين'); };
+}
+
+/* ===================== الدائنين (اللي إلهم عندك) ===================== */
+const credBal = c => r2(A.cledger.filter(l => l.creditor_id === c.id).reduce((s, l) => s + (l.kind === 'debt' ? +l.amount : -l.amount), 0) + (suppliers(c.shop_id)[c.name] || 0));
+function credList(shop) {
+  const real = A.creds.filter(c => c.shop_id === shop);
+  const names = new Set(real.map(c => c.name));
+  const virt = Object.keys(suppliers(shop)).filter(n => !names.has(n)).map(n => ({ id: 'sup:' + n, shop_id: shop, name: n, phone: '', note: 'مورد', virtual: true }));
+  return [...real, ...virt].map(c => ({ ...c, b: credBal(c) }));
+}
+async function realCred(c) { // مورد من المشتريات: منعمله صفحة دائن أول ما نسجّل عليه إشي
+  if (!c.virtual) return c;
+  const r = await DB.add('creditors', { shop_id: c.shop_id, name: c.name, phone: '', note: 'مورد' }); await loadData(); return r;
+}
+function pCreds() {
+  const L = credList(S.shop).sort((a, b) => b.b - a.b);
+  const tot = L.reduce((s, c) => s + Math.max(0, c.b), 0);
+  const chq = A.cheques.filter(q => q.shop_id === S.shop && q.dir === 'out' && q.status === 'pending').reduce((s, q) => s + +q.amount, 0);
+  $('#panel').innerHTML = `<div class="kpis"><div class="card kpi big"><div class="l">مجموع اللي عليك للدائنين</div><div class="v">${esc(money(tot))}</div></div><div class="card kpi"><div class="l">شيكات طالعة لسا ما انصرفت</div><div class="v">${esc(money(chq))}</div></div></div>
+    <form class="row" id="crf" style="margin-bottom:14px"><input name="name" required placeholder="اسم دائن جديد (مورد، شخص، شركة)" style="flex:2;min-width:160px"><input name="phone" inputmode="tel" placeholder="جواله" style="flex:1;min-width:120px"><button class="btn">ضيف</button></form>
+    <input id="crq" type="search" placeholder="دوّر على دائن" style="margin-bottom:10px"><div class="list" id="crlist"></div>`;
+  const draw = () => { const q = $('#crq').value.trim(); const R = L.filter(c => !q || c.name.includes(q) || (c.phone || '').includes(q));
+    $('#crlist').innerHTML = R.length ? R.map(c => `<button class="it" style="grid-template-columns:minmax(0,1fr) auto;text-align:start;width:100%" data-cr="${esc(c.id)}"><div><div class="t">${esc(c.name)}</div><div class="s">${esc(c.phone || c.note || 'بدون رقم')}</div></div><b class="price" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${c.b > 0 ? 'إله ' + esc(money(c.b)) : c.b < 0 ? 'إلك ' + esc(money(-c.b)) : 'خالص'}</b></button>`).join('') : '<div class="empty">ما في دائنين لسا. ضيف أول واحد فوق.</div>'; };
+  draw(); $('#crq').oninput = draw;
+  $('#crf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('creditors', { shop_id: S.shop, name: f.name.trim(), phone: f.phone.trim(), note: '' }); await loadData(); pCreds(); toast('انضاف الدائن'); };
+  $('#crlist').onclick = e => { const b = e.target.closest('[data-cr]'); if (b) credSheet(b.dataset.cr); };
+}
+function credSheet(id) {
+  let c = credList(S.shop).find(x => x.id === id); if (!c) return;
+  const sup = A.purch.filter(p => p.shop_id === c.shop_id && p.supplier === c.name);
+  const mv = [
+    ...A.cledger.filter(l => l.creditor_id === c.id).map(l => ({ at: l.created_at, t: l.kind === 'debt' ? 'دين عليك' : 'دفعت', n: l.note, a: +l.amount, s: l.kind === 'debt' ? 1 : -1 })),
+    ...sup.filter(p => +p.total > 0).map(p => ({ at: p.created_at, t: 'مشتريات', n: p.items.map(i => i.name).slice(0, 3).join('، '), a: +p.total, s: 1 })),
+    ...sup.filter(p => +p.paid > 0).map(p => ({ at: p.created_at, t: 'دفعت (مشتريات)', n: '', a: +p.paid, s: -1 }))
+  ].sort((x, y) => String(y.at).localeCompare(String(x.at)));
+  const chq = A.cheques.filter(q => q.creditor_id === c.id);
+  open(`<h2 style="font-size:22px">${esc(c.name)}</h2><p class="muted" style="margin:4px 0 10px">${esc(c.phone || '')}${c.note ? ' · ' + esc(c.note) : ''}</p>
+    <div class="card kpi" style="margin-bottom:12px"><div class="l">${c.b > 0 ? 'إله عندك' : c.b < 0 ? 'إلك عنده' : 'الحساب خالص'}</div><div class="v" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${esc(money(Math.abs(c.b)))}</div></div>
+    <form id="clf" style="display:grid;gap:10px;margin-bottom:10px"><div class="grid2"><label>المبلغ<input name="amount" type="number" min="0.1" step="0.01" required></label><label>ملاحظة<input name="note" placeholder="اختياري"></label></div>
+      <div class="row"><button class="btn" data-k="payment" style="flex:1">دفعتله كاش</button><button class="btn ghost" data-k="debt" style="flex:1">صار عليّ دين</button></div></form>
+    <button class="btn ghost" id="crChq" style="width:100%;margin-bottom:8px">🏦 دفعتله بشيك</button>
+    ${chq.length ? `<h3 style="font-size:16px;margin:10px 0 4px">الشيكات</h3>${chq.map(q => chequeRow(q)).join('')}` : ''}
+    <h3 style="font-size:16px;margin:12px 0 4px">الحركات</h3>
+    ${mv.length ? mv.map(m => `<div class="sum" style="border-bottom:1px solid var(--line);padding:8px 0"><span>${esc(m.t)}${m.n ? ' · ' + esc(m.n) : ''}<br><small class="muted">${esc(fdate(m.at))}</small></span><b class="price" style="color:${m.s > 0 ? 'var(--bad)' : 'var(--ok)'}">${m.s > 0 ? '+' : '−'} ${esc(money(m.a))}</b></div>`).join('') : '<p class="muted">ما في حركات</p>'}
+    ${c.virtual ? '' : '<button class="linkb" id="crDel" style="margin-top:14px;color:var(--bad)">احذف هاد الدائن</button>'}`, true);
+  let kind = 'payment';
+  $$('#clf [data-k]').forEach(b => b.onclick = () => { kind = b.dataset.k; });
+  $('#clf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); c = await realCred(c);
+    await DB.add('cred_ledger', { creditor_id: c.id, kind, amount: r2(f.amount), note: f.note || (kind === 'payment' ? 'دفعة كاش' : 'دين') }); await loadData(); credSheet(c.id); if (S.tab === 'creds') pCreds(); toast(kind === 'payment' ? 'انسجلت الدفعة' : 'انسجل الدين'); };
+  $('#crChq').onclick = async () => { c = await realCred(c); chequeForm({ dir: 'out', creditor_id: c.id }); };
+  if ($('#crDel')) $('#crDel').onclick = async () => { if (!await ask('تحذف «' + c.name + '» وكل حركاته؟', 'احذف')) return; await DB.del('creditors', c.id); await loadData(); close(); pCreds(); toast('انحذف'); };
+  bindChequeRows($('#mod'), () => credSheet(c.id));
+}
+
+/* ===================== الشيكات (إلي وعليّ) ===================== */
+let chqDir = 'in', chqSt = 'pending';
+const CHQ_ST = { pending: ['بالانتظار', '#fff1cc', '#7a5200'], cleared: ['انصرف', '#d9f3e6', '#13623f'], bounced: ['رجع', '#fde2e1', '#9b1c1c'], cancelled: ['انلغى', '#eee', '#555'] };
+const dueTxt = q => { const d = daysTo(q.due_date); return q.status !== 'pending' ? esc(q.due_date) : d < 0 ? `<b style="color:var(--bad)">متأخر ${-d} ${-d === 1 ? 'يوم' : 'أيام'}</b>` : d === 0 ? '<b style="color:#a66300">اليوم</b>' : d <= 7 ? `<b style="color:#a66300">بعد ${d} ${d === 1 ? 'يوم' : 'أيام'}</b>` : esc(q.due_date); };
+const chqParty = q => q.customer_id ? ((A.custs.find(x => x.id === q.customer_id) || {}).name || q.party) : q.creditor_id ? ((A.creds.find(x => x.id === q.creditor_id) || {}).name || q.party) : q.party;
+function chequeRow(q) {
+  const [st, bg, fg] = CHQ_ST[q.status];
+  return `<div class="it chq" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${q.dir === 'in' ? '⬇️ من' : '⬆️ لـ'} ${esc(chqParty(q) || '—')} <span class="badge" style="background:${bg};color:${fg}">${st}</span></div>
+    <div class="s">${q.number ? 'رقم ' + esc(q.number) + ' · ' : ''}${q.bank ? esc(q.bank) + ' · ' : ''}بيستحق ${dueTxt(q)}${q.note ? ' · ' + esc(q.note) : ''}</div>
+    ${(q.images || []).some(Boolean) ? `<div class="row" style="gap:6px;margin-top:8px">${(q.images || []).map((u, i) => u ? `<img src="${esc(u)}" alt="${i ? 'ورا' : 'قدام'}" class="qth" data-img="${esc(u)}">` : '').join('')}</div>` : ''}
+    ${q.status === 'pending' ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-cq="${esc(q.id)}" data-a="cleared">✓ انصرف</button><button class="btn sm ghost" data-cq="${esc(q.id)}" data-a="bounced">⛔ رجع</button><button class="btn sm ghost" data-cq="${esc(q.id)}" data-a="cancelled">إلغاء</button></div>` : ''}</div>
+    <b class="price" style="color:${q.dir === 'in' ? 'var(--ok)' : 'var(--bad)'}">${esc(money(q.amount))}</b></div>`;
+}
+function bindChequeRows(root, after) {
+  root.addEventListener('click', async e => {
+    const im = e.target.closest('[data-img]'); if (im) { open(`<h2>صورة الشيك</h2><img src="${esc(im.dataset.img)}" alt="" style="width:100%;border-radius:12px">`); return; }
+    const b = e.target.closest('[data-cq]'); if (!b) return;
+    const q = A.cheques.find(x => x.id === b.dataset.cq), a = b.dataset.a; if (!q || q.status !== 'pending') return;
+    const who = chqParty(q) || 'الشخص';
+    const msg = a === 'cleared' ? `الشيك ${q.number ? 'رقم ' + q.number + ' ' : ''}انصرف؟` : a === 'bounced' ? `الشيك رجع؟ المبلغ (${money(q.amount)}) رح يرجع على حساب ${who}.` : `تلغي الشيك؟ المبلغ رح يرجع على حساب ${who}.`;
+    if (!await ask(msg, a === 'cleared' ? 'انصرف ✓' : a === 'bounced' ? 'رجع' : 'ألغيه')) return;
+    try {
+      await DB.put('cheques', q.id, { status: a });
+      if (a !== 'cleared') { // المبلغ بيرجع على الحساب
+        const note = 'شيك' + (q.number ? ' رقم ' + q.number : '') + (a === 'bounced' ? ' رجع' : ' انلغى');
+        if (q.dir === 'in' && q.customer_id) await DB.add('ledger', { customer_id: q.customer_id, kind: 'debt', amount: +q.amount, note });
+        if (q.dir === 'out' && q.creditor_id) await DB.add('cred_ledger', { creditor_id: q.creditor_id, kind: 'debt', amount: +q.amount, note });
+      }
+      await loadData(); toast(a === 'cleared' ? 'انصرف ✓' : a === 'bounced' ? 'انسجل إنه رجع' : 'انلغى'); after();
+    } catch (err) { toast(err.message); }
+  });
+}
+function chequeForm(pre = {}) {
+  const dir = pre.dir || chqDir;
+  const cus = A.custs.filter(c => c.shop_id === S.shop), crs = A.creds.filter(c => c.shop_id === S.shop);
+  const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  open(`<h2>🏦 شيك جديد</h2><form id="qf" class="grid1">
+    <div class="seg" id="qdir" style="grid-template-columns:1fr 1fr"><button type="button" data-d="in" class="${dir === 'in' ? 'on' : ''}">⬇️ إلي (من زبون)</button><button type="button" data-d="out" class="${dir === 'out' ? 'on' : ''}">⬆️ عليّ (لدائن)</button></div>
+    <div class="qph"><b>📷 صور الشيك</b><p class="muted" style="margin:2px 0 8px">صوّر الوجه الأمامي وبنقرأ منه الرقم والبنك والتاريخ والمبلغ لحالنا. تأكد منهم قبل ما تحفظ.</p>
+      <div class="grid2"><label class="qshot" id="qsF"><input type="file" accept="image/*" capture="environment" id="qF" hidden><span>📷 من قدام</span></label><label class="qshot" id="qsB"><input type="file" accept="image/*" capture="environment" id="qB" hidden><span>📷 من ورا</span></label></div>
+      <div class="muted" id="qOcr" style="margin-top:6px"></div></div>
+    <label id="qwho"></label>
+    <div class="grid2"><label>المبلغ<input name="amount" type="number" min="0.1" step="0.01" required></label><label>تاريخ الاستحقاق<input name="due_date" type="date" required value="${in7}"></label></div>
+    <div class="grid2"><label>رقم الشيك<input name="number" inputmode="numeric" dir="ltr"></label><label>البنك<input name="bank" list="banks" placeholder="مثلًا: بنك فلسطين"><datalist id="banks">${['بنك فلسطين', 'البنك العربي', 'بنك القدس', 'البنك الإسلامي الفلسطيني', 'البنك الإسلامي العربي', 'بنك الاستثمار الفلسطيني', 'البنك الوطني', 'بنك الأردن', 'بنك القاهرة عمان', 'بنك الصفا'].map(b => `<option value="${b}">`).join('')}</datalist></label></div>
+    <label>ملاحظة<input name="note" placeholder="اختياري"></label>
+    <p class="muted" id="qhint" style="margin:0"></p>
+    <div class="row"><button class="btn">احفظ الشيك</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`, true);
+  let d = dir; const shots = { F: null, B: null };
+  const shot = k => e => {
+    const f = e.target.files && e.target.files[0]; if (!f) return; shots[k] = f;
+    const box = $('#qs' + k); box.style.backgroundImage = `url(${URL.createObjectURL(f)})`; box.classList.add('has');
+    if (k !== 'F') return;
+    const fill = (n, v) => { const i = $('#qf [name=' + n + ']'); if (i && v && !i.value.trim()) { i.value = v; i.classList.add('ocr'); return true; } return false; };
+    readCheque(f, m => { $('#qOcr').textContent = m; }).then(r => {
+      $('#qf [name=due_date]').value === in7 && r.due_date && ($('#qf [name=due_date]').value = '');
+      const got = [fill('number', r.number) && 'الرقم', fill('bank', r.bank) && 'البنك', fill('due_date', r.due_date) && 'التاريخ', fill('amount', r.amount) && 'المبلغ'].filter(Boolean);
+      if (!$('#qf [name=due_date]').value) $('#qf [name=due_date]').value = in7;
+      $('#qOcr').innerHTML = got.length ? `✅ قرأنا: <b>${got.join('، ')}</b> — تأكد منهم (معلّمين بالأصفر)` : '⚠️ ما قدرنا نقرأ الشيك منيح. عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.';
+    }).catch(() => { $('#qOcr').textContent = '⚠️ ما قدرنا نقرأ الشيك هلق (بدّه نت). عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.'; });
+  };
+  $('#qF').onchange = shot('F'); $('#qB').onchange = shot('B');
+  const who = () => {
+    const L = d === 'in' ? cus : crs, sel = d === 'in' ? pre.customer_id : pre.creditor_id;
+    $('#qwho').innerHTML = `${d === 'in' ? 'من مين (الزبون)' : 'لمين (الدائن)'}<select name="who"><option value="">— شخص مش بالقائمة —</option>${L.map(x => `<option value="${esc(x.id)}" ${x.id === sel ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><input name="party" placeholder="اكتب الاسم" style="margin-top:6px">`;
+    const sync = () => { const has = !!$('#qf [name=who]').value; $('#qf [name=party]').style.display = has ? 'none' : ''; $('#qf [name=party]').required = !has; $('#qhint').textContent = has ? (d === 'in' ? 'المبلغ بينزل من دين الزبون. إذا الشيك رجع بيرجع عليه لحاله.' : 'المبلغ بينزل من اللي إله عندك. إذا الشيك رجع بيرجع عليك لحاله.') : ''; };
+    $('#qf [name=who]').onchange = sync; sync();
+  };
+  who();
+  $('#qdir').onclick = e => { const b = e.target.closest('[data-d]'); if (!b) return; d = b.dataset.d; $$('#qdir button').forEach(x => x.classList.toggle('on', x === b)); pre = {}; who(); };
+  $('#qf').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), bt = e.target.querySelector('.btn'); bt.disabled = true;
+    const id = f.who || null, L = d === 'in' ? cus : crs, nm = id ? (L.find(x => x.id === id) || {}).name : f.party.trim();
+    const row = { shop_id: S.shop, dir: d, customer_id: d === 'in' ? id : null, creditor_id: d === 'out' ? id : null, party: nm || '', amount: r2(f.amount), number: f.number.trim(), bank: f.bank.trim(), due_date: f.due_date, status: 'pending', note: f.note.trim() };
+    try {
+      if (shots.F || shots.B) { $('#qOcr').textContent = '⏳ عم نرفع الصور…'; row.images = [shots.F ? await DB.upload(shots.F) : '', shots.B ? await DB.upload(shots.B) : '']; }
+      await DB.add('cheques', row);
+      const note = 'شيك' + (row.number ? ' رقم ' + row.number : '') + (row.bank ? ' · ' + row.bank : '') + ' · بيستحق ' + row.due_date;
+      if (row.customer_id) await DB.add('ledger', { customer_id: row.customer_id, kind: 'payment', amount: row.amount, note });
+      if (row.creditor_id) await DB.add('cred_ledger', { creditor_id: row.creditor_id, kind: 'payment', amount: row.amount, note });
+      await loadData(); close(); toast('انحفظ الشيك ✓'); chqDir = d; if (S.tab === 'checks') pCheques(); else if (S.tab === 'creds') pCreds(); else if (S.tab === 'debts') pDebts();
+    } catch (err) { bt.disabled = false; toast(err.message); }
+  };
+}
+function pCheques() {
+  const all = A.cheques.filter(q => q.shop_id === S.shop);
+  const pin = all.filter(q => q.dir === 'in' && q.status === 'pending'), pout = all.filter(q => q.dir === 'out' && q.status === 'pending');
+  const soon = all.filter(q => q.status === 'pending' && daysTo(q.due_date) <= 7);
+  const L = all.filter(q => q.dir === chqDir && (chqSt === 'all' || q.status === chqSt)).sort((a, b) => chqSt === 'pending' ? a.due_date.localeCompare(b.due_date) : b.due_date.localeCompare(a.due_date));
+  $('#panel').innerHTML = `<div class="kpis">
+      <div class="card kpi"><div class="l">شيكات إلك (لسا ما انصرفت)</div><div class="v" style="color:var(--ok)">${esc(money(pin.reduce((s, q) => s + +q.amount, 0)))}</div><div class="s">${pin.length} شيك</div></div>
+      <div class="card kpi"><div class="l">شيكات عليك (لسا ما انصرفت)</div><div class="v" style="color:var(--bad)">${esc(money(pout.reduce((s, q) => s + +q.amount, 0)))}</div><div class="s">${pout.length} شيك</div></div>
+      <div class="card kpi big"><div class="l">بتستحق خلال أسبوع</div><div class="v">${soon.length}</div><div class="s">${esc(money(soon.filter(q => q.dir === 'in').reduce((s, q) => s + +q.amount, 0)))} إلك · ${esc(money(soon.filter(q => q.dir === 'out').reduce((s, q) => s + +q.amount, 0)))} عليك</div></div></div>
+    <div class="stbar"><div class="stact"><button class="btn" id="qNew">+ شيك جديد</button></div>
+      <div class="stF" id="qD" style="grid-template-columns:1fr 1fr"><button class="${chqDir === 'in' ? 'on' : ''}" data-d="in">⬇️ إلي <b>${pin.length}</b></button><button class="${chqDir === 'out' ? 'on' : ''}" data-d="out">⬆️ عليّ <b>${pout.length}</b></button></div>
+      <div class="stF" id="qS" style="grid-template-columns:repeat(4,1fr)">${[['pending', 'بالانتظار'], ['cleared', 'انصرف'], ['bounced', 'رجع'], ['all', 'الكل']].map(([k, n]) => `<button class="${chqSt === k ? 'on' : ''}" data-s="${k}">${n}</button>`).join('')}</div></div>
+    <div class="list" id="qL">${L.length ? L.map(chequeRow).join('') : `<div class="empty">ما في شيكات ${chqDir === 'in' ? 'إلك' : 'عليك'} هون.</div>`}</div>`;
+  $('#qNew').onclick = () => chequeForm({ dir: chqDir });
+  $('#qD').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { chqDir = b.dataset.d; pCheques(); } };
+  $('#qS').onclick = e => { const b = e.target.closest('[data-s]'); if (b) { chqSt = b.dataset.s; pCheques(); } };
+  bindChequeRows($('#qL'), pCheques);
+}
+/* ===== قراءة الشيك من الصورة (Tesseract، ببلاش وعلى الجهاز نفسه) ===== */
+let ocrP = null;
+const ocrLib = () => ocrP || (ocrP = (async () => {
+  if (!window.Tesseract) await loadJs('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+  return window.Tesseract.createWorker(['ara', 'eng'], 1);
+})().catch(e => { ocrP = null; throw e; }));
+const CHQ_BANKS = [[/الإسلامي\s*الفلسطيني|palestine\s*islamic|islamic\s*bank\s*of\s*palest/i, 'البنك الإسلامي الفلسطيني'], [/الإسلامي\s*العربي|arab\s*islamic/i, 'البنك الإسلامي العربي'], [/الاستثمار|investment/i, 'بنك الاستثمار الفلسطيني'], [/القاهرة|cairo/i, 'بنك القاهرة عمان'], [/الأردن|الاردن|bank\s*of\s*jordan/i, 'بنك الأردن'], [/القدس|quds/i, 'بنك القدس'], [/الوطني|national\s*bank|\bTNB\b/i, 'البنك الوطني'], [/الصفا|safa/i, 'بنك الصفا'], [/بنك\s*فلسطين|bank\s*of\s*palestine/i, 'بنك فلسطين'], [/العربي|arab\s*bank/i, 'البنك العربي']];
+function parseCheque(raw) {
+  const t = String(raw || '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d));
+  const r = {};
+  for (const [re, n] of CHQ_BANKS) if (re.test(t)) { r.bank = n; break; }
+  let m = t.match(/\b(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(20\d{2})\b/) , y, mo, d;
+  if (m) { d = +m[1]; mo = +m[2]; y = +m[3]; } else if ((m = t.match(/\b(20\d{2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\b/))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  if (y && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) r.due_date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const num = s => +String(s).replace(/,/g, '');
+  const N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d{1,2})?|\\d+(?:\\.\\d{1,2})?)'; // نفس السطر بس
+  m = t.match(new RegExp('#[ \\t]*' + N + '[ \\t]*#')) || t.match(new RegExp(N + '[ \\t]*(?:NIS|ILS|₪|شيكل|شيقل)', 'i')) || t.match(new RegExp('(?:NIS|ILS|₪)[ \\t]*' + N, 'i')) || t.match(/\b(\d{1,3}(?:,\d{3})*\.\d{2})\b/);
+  if (m && num(m[1]) > 0) r.amount = num(m[1]);
+  const lines = t.split('\n').map(x => x.trim()).filter(Boolean);
+  for (const ln of lines.slice(-3).reverse()) { const g = (ln.match(/\d{6,10}/g) || []).filter(x => !(r.due_date && r.due_date.replace(/-/g, '').includes(x))); if (g.length) { r.number = g.sort((a, b) => (a.startsWith('0') ? 0 : 1) - (b.startsWith('0') ? 0 : 1) || a.length - b.length)[0]; break; } }
+  return r;
+}
+async function readCheque(file, onMsg) {
+  onMsg('⏳ عم نقرأ الشيك… (أول مرة بتاخد شوي)');
+  const w = await ocrLib();
+  const { data } = await w.recognize(file);
+  return parseCheque(data.text);
 }
 
 /* ----- المشتريات ----- */
@@ -903,6 +1089,10 @@ function alertsBar() {
   if (expired) it.push(['bad', '📅', `${expired} صنف انتهى تاريخه`, 'products']);
   if (exp.length - expired) it.push(['warn', '📅', `${exp.length - expired} صنف بينتهي خلال شهر`, 'products']);
   if (old.length) it.push(['warn', '💸', `${old.length} زبون عليه دين من أكتر من شهر`, 'debts']);
+  const qs = A.cheques.filter(q => inShop(q.shop_id) && q.status === 'pending' && daysTo(q.due_date) <= 3);
+  const qLate = qs.filter(q => daysTo(q.due_date) < 0).length;
+  if (qLate) it.push(['bad', '🏦', `${qLate} شيك تاريخه فات ولسا ما انصرف`, 'checks']);
+  if (qs.length - qLate) it.push(['warn', '🏦', `${qs.length - qLate} شيك بيستحق خلال ٣ أيام`, 'checks']);
   if (!it.length) return `<div class="alerts"><span class="al ok">✅ كل إشي تمام: ما في تنبيهات</span></div>`;
   return `<div class="alerts">${it.map(([t, i, x, g]) => `<button class="al ${t}" data-gt="${g}">${i} ${esc(x)}</button>`).join('')}</div>`;
 }
@@ -990,7 +1180,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.9.1';
+const APP_VER = '2.0.0';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
