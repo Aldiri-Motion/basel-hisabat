@@ -27,7 +27,7 @@ import com.sunmi.peripheral.printer.SunmiPrinterService;
 
 /** تطبيق حسابات باسل: بيفتح النظام، وبيوصله بطابعة جهاز Sunmi المدمجة */
 public class MainActivity extends Activity {
-    private static final String HOME = "https://aldiri-motion.github.io/basel-hisabat/";
+    private static final String HOME = "https://aldiri-motion.github.io/bayya3/";
     private static final int FILE_REQ = 41;
     private WebView web;
     private ValueCallback<Uri[]> fileCb;

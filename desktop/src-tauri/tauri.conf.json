@@ -5,7 +5,7 @@
   "version": "1.5.0",
   "identifier": "ps.hikaya.bayya3",
   "build": {
-    "frontendDist": "https://aldiri-motion.github.io/basel-hisabat/"
+    "frontendDist": "https://aldiri-motion.github.io/bayya3/"
   },
   "app": {
     "windows": [
