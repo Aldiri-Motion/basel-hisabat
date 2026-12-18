@@ -160,6 +160,12 @@ window.DB = (() => {
     async vExtend(tid, days) { return chk(await sb.rpc('v_tenant_extend', { tid, days })); },
     async vStatus(tid, st) { chk(await sb.rpc('v_tenant_status', { tid, st })); },
     async vDevice(did, ok) { chk(await sb.rpc('v_device_set', { did, ok })); },
+    // قراءة الشيك بالذكاء الاصطناعي (على السيرفر)
+    async readChequeAI(front, back) {
+      const { data, error } = await sb.functions.invoke('cheque', { body: { front, back } });
+      if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch (e) {} throw new Error(m); }
+      return data && data.data;
+    },
     async vAdmin(body) {
       const { data, error } = await sb.functions.invoke('admin', { body });
       if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch (e) {} throw new Error(m); }

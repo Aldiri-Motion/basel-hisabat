@@ -868,11 +868,14 @@ function chequeForm(pre = {}) {
     const box = $('#qs' + k); box.style.backgroundImage = `url(${URL.createObjectURL(f)})`; box.classList.add('has');
     if (k !== 'F') return;
     const fill = (n, v) => { const i = $('#qf [name=' + n + ']'); if (i && v && !i.value.trim()) { i.value = v; i.classList.add('ocr'); i.dispatchEvent(new Event('change')); return true; } return false; };
-    readCheque(f, m => { $('#qOcr').textContent = m; }).then(r => {
+    readCheque(f, shots.B, m => { $('#qOcr').textContent = m; }).then(r => {
       $('#qf [name=due_date]').value === in7 && r.due_date && ($('#qf [name=due_date]').value = '');
       const got = [fill('number', r.number) && 'الرقم', fill('bank', r.bank) && 'البنك', fill('due_date', r.due_date) && 'التاريخ', fill('amount', r.amount) && 'المبلغ'].filter(Boolean);
+      const who = d === 'in' ? r.drawer : r.payee, sel = $('#qf [name=who]');
+      if (who && sel && !sel.value) { const hit = nameMatch(who, d === 'in' ? cus : crs); if (hit) { sel.value = hit.id; sel.dispatchEvent(new Event('change')); got.push('الاسم (' + hit.name + ')'); } else if (fill('party', who)) got.push('الاسم'); }
+      if (r.extra) fill('note', r.extra);
       if (!$('#qf [name=due_date]').value) { $('#qf [name=due_date]').value = in7; $('#qf [name=due_date]').dispatchEvent(new Event('change')); }
-      $('#qOcr').innerHTML = got.length ? `✅ قرأنا: <b>${got.join('، ')}</b> — تأكد منهم (معلّمين بالأصفر)` : '⚠️ ما قدرنا نقرأ الشيك منيح. عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.';
+      $('#qOcr').innerHTML = got.length ? `✅ ${r.ai ? '🤖 ' : ''}قرأنا: <b>${got.join('، ')}</b> — تأكد منهم (معلّمين بالأصفر)` : '⚠️ ما قدرنا نقرأ الشيك منيح. عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.';
     }).catch(() => { $('#qOcr').textContent = '⚠️ ما قدرنا نقرأ الشيك هلق (بدّه نت). عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.'; });
   };
   $('#qF').onchange = shot('F'); $('#qB').onchange = shot('B');
@@ -997,12 +1000,25 @@ function parseCheque(raw) {
   for (const ln of lines.slice(-3).reverse()) { const g = (ln.match(/\d{6,10}/g) || []).filter(x => !(r.due_date && r.due_date.replace(/-/g, '').includes(x))); if (g.length) { r.number = g.sort((a, b) => (a.startsWith('0') ? 0 : 1) - (b.startsWith('0') ? 0 : 1) || a.length - b.length)[0]; break; } }
   return r;
 }
-async function readCheque(file, onMsg) {
+const smallPic = (file, max = 1600) => new Promise((ok, no) => { const im = new Image(), u = URL.createObjectURL(file); im.onload = () => { const k = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL('image/jpeg', 0.85)); }; im.onerror = no; im.src = u; });
+const BANK_AR = s => { if (!s) return ''; for (const [re, n] of CHQ_BANKS) if (re.test(s)) return n; return s; };
+/* أول إشي الذكاء الاصطناعي (بيقرأ خط الإيد)، وإذا مش متاح القارئ العادي (المطبوع بس) */
+async function readCheque(front, back, onMsg) {
+  if (DB.LIVE && DB.readChequeAI) {
+    try {
+      onMsg('🤖 عم نقرأ الشيك بالذكاء الاصطناعي…');
+      const a = await DB.readChequeAI(await smallPic(front), back ? await smallPic(back) : null) || {};
+      const amt = +String(a.amount == null ? '' : a.amount).replace(/[^\d.]/g, '');
+      const dd = a.due_date && /^\d{4}-\d{2}-\d{2}$/.test(a.due_date) ? a.due_date : (parseHandDate(a.due_date || '') || '');
+      return { ai: true, number: String(a.number || '').replace(/\D/g, ''), bank: BANK_AR(a.bank), amount: amt > 0 ? amt : '', due_date: dd, drawer: a.drawer || '', payee: a.payee || '', extra: [a.branch && 'فرع ' + a.branch, a.account && 'حساب ' + a.account, a.currency && a.currency !== 'ILS' && 'العملة: ' + a.currency, a.notes].filter(Boolean).join(' · ') };
+    } catch (e) { if (!/no_key/.test(e.message)) console.warn('AI cheque', e.message); }
+  }
   onMsg('⏳ عم نقرأ الشيك… (أول مرة بتاخد شوي)');
   const w = await ocrLib();
-  const { data } = await w.recognize(file);
+  const { data } = await w.recognize(front);
   return parseCheque(data.text);
 }
+const nameMatch = (name, L) => { const n = String(name || '').replace(/\s+/g, ' ').trim(); if (n.length < 2) return null; return L.find(x => x.name.trim() === n) || L.find(x => n.includes(x.name.trim()) || x.name.trim().includes(n)) || null; };
 
 /* ----- المشتريات ----- */
 function pPurch() {
@@ -1256,7 +1272,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.0.3';
+const APP_VER = '2.1.0';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
