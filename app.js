@@ -1277,7 +1277,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.1';
+const APP_VER = '2.2.2';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1592,7 +1592,7 @@ function pCats() {
 function pSettings() {
   const s = S.set;
   $('#panel').innerHTML = `<form class="card" id="sf" style="display:grid;gap:12px;max-width:720px;margin-bottom:14px"><h2>عام</h2>
-    <div class="grid2"><label>اسم صاحب الشغل أو الشركة<input name="business_name" required value="${esc(s.business_name)}"></label><label>اللون<input name="color" type="color" value="${esc(s.color && s.color !== '#1f6f4a' ? s.color : '#981c24')}" style="padding:4px"></label></div>
+    <label>اسم صاحب الشغل أو الشركة<input name="business_name" required value="${esc(s.business_name)}"></label>
     <div class="grid2"><label>رقم واتساب صاحب المحل (بيوصله الجرد)<input name="whatsapp" inputmode="tel" value="${esc(s.whatsapp)}"></label><label>العملة<select name="currency">${['₪', '$', 'JD'].map(c => `<option ${s.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
     <button class="btn">احفظ</button></form>
     <div class="card" style="max-width:720px;margin-bottom:14px"><h2>المحلات</h2>
@@ -1797,7 +1797,7 @@ if (DB.onStatus) DB.onStatus(st => { NET = st; netDraw(); });
 window.onDBSynced = async n => { toast(`✅ رفعنا ${n} ${n === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت`); try { await refresh(); await loadData(); showTab(true); } catch (e) {} };
 
 /* ===================== تشغيل ===================== */
-function applyTheme() { const c = S.set.color && S.set.color !== '#1f6f4a' ? S.set.color : '#981c24'; document.documentElement.style.setProperty('--c', c); document.documentElement.style.setProperty('--c2', c === '#981c24' ? '#731319' : c); document.title = (S.set.business_name || '') + ' — الحسابات'; }
+function applyTheme() { /* لون اللوجو الأصلي للكل */ document.documentElement.style.setProperty('--c', '#981c24'); document.documentElement.style.setProperty('--c2', '#731319'); document.title = (S.set.business_name || '') + ' — الحسابات'; }
 window.render = render;
 async function refresh() { [S.set, S.shops, S.cats, S.prods] = await Promise.all([DB.settings(), DB.all('shops'), DB.all('categories'), DB.all('products')]); applyTheme(); }
 (async () => {
