@@ -264,6 +264,7 @@ async function render() {
   if ($('#rst')) $('#rst').onclick = async () => { if (await ask('بدك ترجّع الأمثلة من الأول؟ كل إشي ضفته رح ينمسح')) { DB.resetDemo(); S.ticket = []; S.shop = null; await refresh(); render(); } };
   await loadData();
   showTab();
+  setTimeout(dailyAlertNotify, 1500);
 }
 async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases'].map(t => DB.all(t))); }
 const periodChips = () => `<div class="chips" style="margin-bottom:14px" id="perC">${PERIODS.map(([k, n]) => `<button class="chip ${S.period === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>`;
@@ -868,6 +869,49 @@ function backupNow() {
   ]);
 }
 
+/* ===== إشعارات الجوال ===== */
+const canNotify = () => 'Notification' in window && !window.SunmiPOS;
+function alertsList() {
+  const prods = S.prods.filter(p => inShop(p.shop_id) && p.active !== false);
+  const out = prods.filter(p => +p.stock <= 0), low = prods.filter(p => +p.stock > 0 && +p.stock <= 5);
+  const exp = prods.filter(p => p.expiry && +p.stock > 0 && daysTo(p.expiry) <= 30);
+  const L = [];
+  if (out.length) L.push(`⛔ خلص: ${out.slice(0, 3).map(p => p.name).join('، ')}${out.length > 3 ? ' و' + (out.length - 3) + ' غيرهم' : ''}`);
+  if (low.length) L.push(`⚠️ قرّب يخلص: ${low.slice(0, 3).map(p => p.name + ' (' + fq(p.stock) + ')').join('، ')}${low.length > 3 ? ' و' + (low.length - 3) + ' غيرهم' : ''}`);
+  if (exp.length) L.push(`📅 ${exp.length} صنف تاريخه قرّب ينتهي`);
+  return L;
+}
+async function notify(title, body, tag) {
+  if (!canNotify() || Notification.permission !== 'granted') return false;
+  const opt = { body, tag: tag || 'bayya3', icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar', renotify: true };
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opt); return true; } } catch (e) {}
+  try { new Notification(title, opt); return true; } catch (e) { return false; }
+}
+async function dailyAlertNotify() {
+  if (!canNotify() || Notification.permission !== 'granted') return;
+  const k = 'bayya3_notified', d = today(); let last = null; try { last = localStorage.getItem(k); } catch (e) {}
+  if (last === d) return;
+  const L = alertsList(); if (!L.length) return;
+  if (await notify('بيّاع · تنبيهات اليوم', L.join('\n'), 'daily')) { try { localStorage.setItem(k, d); } catch (e) {} }
+}
+function notifyCard() {
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
+  const st = !canNotify() ? 'na' : Notification.permission;
+  box.innerHTML = `<h2>🔔 الإشعارات</h2><p class="muted">بيّاع بيبعتلك إشعار على الجوال كل يوم أول ما تفتحه إذا في بضاعة خلصت أو قرّبت تخلص أو تاريخها قرّب ينتهي.</p>
+    ${st === 'na' ? '<p class="muted">الإشعارات مش مدعومة على هاد الجهاز أو المتصفح.</p>' : st === 'denied' ? '<p style="color:var(--bad)">الإشعارات مسكّرة لبيّاع. افتحها من إعدادات المتصفح أو الجوال (الإشعارات ← بيّاع ← اسمح).</p>' : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap">${st === 'default' ? '<button class="btn" id="nOn">فعّل الإشعارات</button>' : ''}${st === 'granted' ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span>' : ''}${st !== 'na' && st !== 'denied' ? '<button class="btn ghost" id="nTest">ابعتلي إشعار تجربة</button>' : ''}</div>`;
+  $('#panel').appendChild(box);
+  const test = async () => {
+    if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { toast('ما سمحت بالإشعارات'); return pSettings(); } }
+    const L = alertsList();
+    const ok = await notify('بيّاع 🔔 إشعار تجربة', L.length ? L.join('\n') : 'الإشعارات شغّالة ✓ وكل البضاعة تمام', 'test');
+    toast(ok ? 'بعتنالك إشعار ✓' : 'ما زبط الإشعار على هاد الجهاز');
+    if (ok) try { localStorage.setItem('bayya3_notified', today()); } catch (e) {}
+  };
+  if ($('#nOn')) $('#nOn').onclick = async () => { const r = await Notification.requestPermission(); if (r === 'granted') { await test(); } else toast('ما سمحت بالإشعارات'); pSettings(); };
+  if ($('#nTest')) $('#nTest').onclick = test;
+}
+
 /* زيادة البضاعة أو تعديل عددها */
 function stockMove(id, mode) {
   const p = S.prods.find(x => x.id === id); if (!p) return;
@@ -992,6 +1036,7 @@ function pSettings() {
   const bk = document.createElement('div'); bk.className = 'card'; bk.style.maxWidth = '720px'; bk.style.marginTop = '14px';
   bk.innerHTML = '<h2>💾 نسخة احتياطية</h2><p class="muted">بينزّل كل بياناتك (الأصناف، الفواتير، الديون، المدخلات والمخرجات، المشتريات) بملف Excel واحد. احتفظ فيه على الكمبيوتر أو الدرايف.</p><button class="btn" id="bkBtn">⬇️ نزّل نسخة احتياطية</button>';
   $('#panel').appendChild(bk); $('#bkBtn').onclick = backupNow;
+  notifyCard();
   if (S.isVendor) devicesCard();
 }
 /* أجهزة الزباين: بتبين بس لحكاية */
