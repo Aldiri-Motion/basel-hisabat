@@ -30,7 +30,7 @@ window.DB = (() => {
       s.onload = res; s.onerror = () => rej(new Error('ما قدرنا نتصل بالسيرفر، تأكد من الإنترنت'));
       document.head.appendChild(s);
     });
-    RECOVERY = /type=recovery/.test(location.hash);
+    RECOVERY = /type=(recovery|invite)/.test(location.hash); // رابط نسيت كلمة السر أو دعوة مشترك جديد
     sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { global: { headers: { 'x-device-id': DEVICE } } });
     sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { RECOVERY = true; if (window.render) window.render(); } });
   }
@@ -117,11 +117,11 @@ window.DB = (() => {
       const d = load(); d[t] = d[t].filter(x => x.id !== id); save();
     },
     async settings() {
-      if (LIVE) return chk(await sb.from('settings').select('*').eq('id', 1).maybeSingle()) || {};
+      if (LIVE) return chk(await sb.from('settings').select('*').limit(1).maybeSingle()) || {}; // كل مشترك بيشوف إعداداته بس
       return load().settings;
     },
     async saveSettings(p) {
-      if (LIVE) return chk(await sb.from('settings').update(p).eq('id', 1).select().single());
+      if (LIVE) return chk(await sb.from('settings').update(p).not('id', 'is', null).select().single());
       Object.assign(load().settings, p); save(); return load().settings;
     },
     async posSale(p) { if (LIVE) return chk(await sb.rpc('pos_sale', { p })); return localPos(p); },
@@ -138,15 +138,32 @@ window.DB = (() => {
       if (!LIVE) return { demo: true };
       const { data } = await sb.auth.getSession();
       if (!data.session) return null;
+      const email = data.session.user.email;
+      const acct = chk(await sb.rpc('my_account')) || {};
       const dv = chk(await sb.rpc('device_hello', { lbl: devLabel() })) || {};
-      if (!dv.ok) return { locked: true, code: dv.code || '', email: data.session.user.email };
+      // صاحب بيّاع: إذا ما إله محل بيشوف لوحة الشركة بس
+      if (acct.vendor) return Object.assign(data.session.user, { vendor: true, acct, company: !acct.tenant || !acct.active });
+      if (!acct.tenant) return { notAdmin: true, email };
+      if (!acct.active) return { expired: true, acct, email };
+      if (!dv.ok) return { locked: true, code: dv.code || '', email };
       const ok = chk(await sb.rpc('is_admin'));
-      return ok ? Object.assign(data.session.user, { vendor: !!dv.vendor }) : { notAdmin: true };
+      return ok ? Object.assign(data.session.user, { vendor: false, acct }) : { notAdmin: true, email };
     },
     async login(email, password) { chk(await sb.auth.signInWithPassword({ email, password })); },
     async logout() { if (LIVE) await sb.auth.signOut(); },
     async devices() { return chk(await sb.rpc('device_list')) || []; },
     async deviceSet(id, ok) { chk(await sb.rpc('device_set', { did: id, ok })); },
+    // لوحة الشركة (صاحب بيّاع)
+    async vTenants() { return chk(await sb.rpc('v_tenants')) || []; },
+    async vSave(p) { return chk(await sb.rpc('v_tenant_save', { p })); },
+    async vExtend(tid, days) { return chk(await sb.rpc('v_tenant_extend', { tid, days })); },
+    async vStatus(tid, st) { chk(await sb.rpc('v_tenant_status', { tid, st })); },
+    async vDevice(did, ok) { chk(await sb.rpc('v_device_set', { did, ok })); },
+    async vAdmin(body) {
+      const { data, error } = await sb.functions.invoke('admin', { body });
+      if (error) { let m = error.message; try { const j = await error.context.json(); m = j.error || m; } catch (e) {} throw new Error(m); }
+      return data;
+    },
     // إشعارات حتى لو التطبيق مسكّر
     pushUrl: (CFG.supabaseUrl || '') + '/functions/v1/push',
     async pushKey() { const r = await fetch(this.pushUrl + '?op=key'); const j = await r.json(); if (!j.key) throw new Error('key'); return j.key; },

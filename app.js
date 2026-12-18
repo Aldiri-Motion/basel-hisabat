@@ -153,6 +153,7 @@ const ICO = {
   folder: '<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   coins: '<ellipse cx="9" cy="7" rx="6" ry="3"/><path d="M3 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M9 15v2c0 1.7 2.7 3 6 3s6-1.3 6-3v-5c0-1.7-2.7-3-6-3"/>',
   swap: '<path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/>',
+  building: '<path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M2 21h20M8 7h4M8 11h4M8 15h4"/>',
   users: '<circle cx="9" cy="8" r="3.5"/><path d="M2 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M22 21c0-3-1.8-5.6-4.5-6.6"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   bars: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
@@ -167,14 +168,16 @@ const NAV = [
   { g: '', items: [['settings', 'الإعدادات', 'gear']] }
 ];
 const BOTTOM = [['home', 'الحسابات', 'chart'], ['sales', 'البيع', 'cart'], ['stock', 'البضاعة', 'box'], ['close', 'الجرد', 'check']];
-const TITLE = Object.fromEntries(NAV.flatMap(x => x.items.map(([k, n]) => [k, n])));
+const COMPANY = { g: 'شركة بيّاع', items: [['company', 'المشتركين', 'building']] };
+const TITLE = Object.fromEntries([COMPANY, ...NAV].flatMap(x => x.items.map(([k, n]) => [k, n])));
+const navList = () => S.companyOnly ? [COMPANY] : S.isVendor ? [COMPANY, ...NAV] : NAV;
 function navMark() {
   document.querySelectorAll('[data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
   const t = $('#ptitle'); if (t) t.textContent = TITLE[S.tab] || '';
 }
 function moreSheet() {
   const sh = $('#sheet');
-  sh.innerHTML = `<div class="sheet" role="dialog" aria-label="كل الأقسام"><div class="grab"></div>${NAV.map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}<div class="sgrid">${x.items.map(([k, n, i]) => `<button class="sbtn ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`).join('')}${DB.LIVE ? `<hr><button class="sbtn wide" id="out2">${ic('out')}<span>تسجيل خروج</span></button>` : ''}</div>`;
+  sh.innerHTML = `<div class="sheet" role="dialog" aria-label="كل الأقسام"><div class="grab"></div>${navList().map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}<div class="sgrid">${x.items.map(([k, n, i]) => `<button class="sbtn ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}</div>`).join('')}${DB.LIVE ? `<hr><button class="sbtn wide" id="out2">${ic('out')}<span>تسجيل خروج</span></button>` : ''}</div>`;
   sh.classList.add('open');
   sh.onclick = async e => {
     const b = e.target.closest('[data-t]');
@@ -185,7 +188,7 @@ function moreSheet() {
 }
 /* تنقّل سريع بين الأقسام بدون ما نعيد تحميل كل إشي */
 function go(k) {
-  if (!TITLE[k]) return;
+  if (!TITLE[k] || !navList().some(x => x.items.some(i => i[0] === k))) return;
   const same = k === S.tab; S.tab = k; navMark();
   if (!same) window.scrollTo({ top: 0 });
   showTab(); bgSync();
@@ -207,7 +210,7 @@ function showTab(quiet) {
   if (S.shop === 'all' && needShop.includes(S.tab)) {
     p.innerHTML = `<div class="pick"><h2 style="font-size:22px">هاد القسم لكل محل لحاله</h2><p class="muted">اختار المحل:</p>${S.shops.map(s => `<button class="btn" data-go="${esc(s.id)}" style="min-height:56px;font-size:18px">${esc(s.name)}</button>`).join('')}</div>`;
     p.onclick = e => { const b = e.target.closest('[data-go]'); if (b) { S.shop = b.dataset.go; render(); } };
-  } else ({ home: pHome, sales: pSales, close: pClose, coll: pColl, cash: pCash, debts: pDebts, purch: pPurch, stock: pStock, products: pProducts, cats: pCats, settings: pSettings, reports: pReports })[S.tab]();
+  } else ({ company: pCompany, home: pHome, sales: pSales, close: pClose, coll: pColl, cash: pCash, debts: pDebts, purch: pPurch, stock: pStock, products: pProducts, cats: pCats, settings: pSettings, reports: pReports })[S.tab]();
   if (!quiet) { p.classList.remove('enter'); void p.offsetWidth; p.classList.add('enter'); }
 }
 
@@ -241,17 +244,33 @@ async function render() {
     return;
   }
   if (DB.isRecovery && DB.isRecovery()) return newPwForm();
+  if (u && u.expired) { // الاشتراك خلص أو موقوف: البيانات محفوظة بس النظام مسكّر
+    const a = u.acct || {}, msg = encodeURIComponent('مرحبا، بدي أجدّد اشتراك بيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (u.email || ''));
+    root.innerHTML = `<div class="card login" style="text-align:center"><div class="lbrand" style="justify-content:center">${logoImg('lmark')}<div style="text-align:start"><div class="lname">${APP}</div><div class="muted" style="font-size:14px">${esc(a.name || '')}</div></div></div>
+      <div style="font-size:44px;line-height:1">⏳</div>
+      <h1 style="font-size:22px;margin:4px 0">${a.status === 'paused' ? 'الاشتراك موقوف' : 'اشتراكك ببيّاع خلص'}</h1>
+      <p class="muted" style="margin:0">${a.status === 'paused' ? '' : 'خلص بتاريخ <bdi dir="ltr">' + esc(a.ends_at || '') + '</bdi>. '}كل بياناتك محفوظة (الأصناف، المبيعات، الديون) وبترجع زي ما هي أول ما تجدّد.</p>
+      <a class="btn" href="https://wa.me/972569820993?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">جدّد الاشتراك عالواتس</a>
+      <button class="btn ghost" id="exRe">جدّدت؟ اضغط هون</button>
+      <button type="button" class="linkb" id="exOut">خروج</button></div>`;
+    $('#exRe').onclick = async () => { let u2 = null; try { u2 = await DB.user(); } catch (e) {} if (u2 && !u2.expired) { if (!u2.locked && !u2.notAdmin) await refresh(); render(); toast('رجع النظام ✓'); } else toast('لسا ما تجدّد'); };
+    $('#exOut').onclick = async () => { await DB.logout(); render(); };
+    return;
+  }
   S.isVendor = !!(u && u.vendor);
+  S.companyOnly = !!(u && u.company);
+  if (S.companyOnly) S.tab = 'company';
+  else if (S.tab === 'company' && !S.isVendor) S.tab = 'home';
   if (S.shops.length === 1) S.shop = S.shops[0].id;
   else if (!S.shop || (S.shop !== 'all' && !S.shops.some(s => s.id === S.shop))) S.shop = S.shops[0] ? S.shops[0].id : 'all';
   root.innerHTML = `<div class="app">
-    <aside class="side"><div class="brand">${logoImg()}<div style="min-width:0"><b style="display:block;font-size:19px;line-height:1.2">${APP}</b><small class="muted" style="display:block;line-height:1.3">${esc(S.set.business_name)}</small></div></div>
-      ${NAV.map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
+    <aside class="side"><div class="brand">${logoImg()}<div style="min-width:0"><b style="display:block;font-size:19px;line-height:1.2">${APP}</b><small class="muted" style="display:block;line-height:1.3">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small></div></div>
+      ${navList().map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
-      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.set.business_name)}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${hasCamera() ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
+      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
-      ${S.shops.length > 1 ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
+      ${S.shops.length > 1 && !S.companyOnly && S.tab !== 'company' ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
       <div id="panel"></div>
     </main></div>
     <div class="side-bg" id="sideBg"></div>`;
@@ -968,7 +987,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.7.0';
+const APP_VER = '1.8.0';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1287,6 +1306,135 @@ async function devicesCard() {
     try { await DB.deviceSet(b.dataset.dv, b.dataset.ok === 'x' ? null : b.dataset.ok === '1'); toast('تمام ✓'); draw(); } catch (err) { toast(err.message); }
   };
   draw();
+}
+
+/* ===================== لوحة الشركة (صاحب بيّاع) =====================
+   المشتركين (المحلات) واشتراكاتهم وحساباتهم وأجهزتهم */
+let VT = [];
+const subBadge = t => {
+  if (t.status === 'paused') return '<span class="badge" style="background:#eee;color:#555">موقوف</span>';
+  if (t.days_left < 0) return '<span class="badge" style="background:#fde2e1;color:#9b1c1c">منتهي</span>';
+  if (t.days_left <= 7) return `<span class="badge" style="background:#fff1cc;color:#7a5200">بيخلص بعد ${t.days_left} ${t.days_left === 1 ? 'يوم' : 'أيام'}</span>`;
+  return '<span class="badge" style="background:#d9f3e6;color:#13623f">شغّال</span>';
+};
+async function pCompany() {
+  const p = $('#panel');
+  p.innerHTML = '<div class="card muted">لحظة، عم نجيب المشتركين…</div>';
+  try { VT = await DB.vTenants(); } catch (e) { p.innerHTML = `<div class="card" style="color:var(--bad)">ما قدرنا نجيب المشتركين: ${esc(e.message)}</div>`; return; }
+  const act = VT.filter(t => t.active), soon = VT.filter(t => t.active && t.days_left <= 7), off = VT.filter(t => !t.active);
+  const pend = VT.reduce((s, t) => s + (t.devices || []).filter(d => !d.approved).length, 0);
+  const income = act.reduce((s, t) => s + (+t.price || 0) * (t.plan === 'سنوي' ? 1 / 12 : 1), 0);
+  p.innerHTML = `
+    <div class="kpis">
+      <div class="card kpi"><div class="l">كل المشتركين</div><div class="v">${VT.length}</div></div>
+      <div class="card kpi"><div class="l">اشتراكهم شغّال</div><div class="v" style="color:var(--ok)">${act.length}</div></div>
+      <div class="card kpi"><div class="l">بيخلصو خلال أسبوع</div><div class="v" style="color:${soon.length ? '#a66300' : 'inherit'}">${soon.length}</div></div>
+      <div class="card kpi big"><div class="l">الدخل الشهري المتوقع</div><div class="v">${esc(money(income))}</div></div>
+    </div>
+    ${pend ? `<div class="alerts"><button class="al warn" data-pend="1">📱 في ${pend} ${pend === 1 ? 'جهاز' : 'أجهزة'} بستنّى تفعيل</button></div>` : ''}
+    ${off.length ? `<div class="alerts"><span class="al bad">⛔ ${off.length} مشترك اشتراكه منتهي أو موقوف</span></div>` : ''}
+    <div class="stact" style="margin:12px 0"><button class="btn" id="vNew">+ مشترك جديد</button></div>
+    <div class="vlist">${VT.length ? VT.map(t => {
+      const dv = t.devices || [], ok = dv.filter(d => d.approved).length, wait = dv.length - ok;
+      const acc = (t.users || []).filter(u => !u.vendor);
+      return `<div class="card vten">
+        <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}<br><small class="muted">${esc(t.owner_name || '')}${t.phone ? ' · <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
+        <div class="vt-g">
+          <div><small class="muted">الاشتراك</small><b>${esc(t.plan)} · ${esc(money(t.price))}</b></div>
+          <div><small class="muted">لحد</small><b>${esc(t.ends_at)}</b></div>
+          <div><small class="muted">الحساب</small><b dir="ltr" style="font-size:14px">${acc.length ? esc(acc.map(u => u.email).join(', ')) : '<span style="color:var(--bad)">لسا ما إله حساب</span>'}</b></div>
+          <div><small class="muted">الأجهزة</small><b>${ok}/${t.max_devices}${wait ? ` <span style="color:#a66300">(${wait} بستنّى)</span>` : ''}</b></div>
+          <div><small class="muted">مبيعات آخر ٣٠ يوم</small><b>${esc(money(t.sales30))} <small class="muted">(${t.orders30} فاتورة)</small></b></div>
+          <div><small class="muted">آخر بيعة</small><b>${t.last_sale ? esc(fdate(t.last_sale)) : '—'}</b></div>
+        </div>
+        <div class="vt-a">
+          <button class="btn sm" data-ext="${esc(t.id)}" data-d="30">+ شهر</button>
+          <button class="btn sm ghost" data-ext="${esc(t.id)}" data-d="365">+ سنة</button>
+          <button class="btn sm ghost" data-acc="${esc(t.id)}">👤 الحساب</button>
+          <button class="btn sm ghost" data-dev="${esc(t.id)}">📱 الأجهزة${wait ? ' (' + wait + ')' : ''}</button>
+          <button class="btn sm ghost" data-ed="${esc(t.id)}">تعديل</button>
+          <button class="btn sm ghost" data-st="${esc(t.id)}" data-v="${t.status === 'paused' ? 'active' : 'paused'}">${t.status === 'paused' ? 'شغّله' : 'وقّفه'}</button>
+        </div></div>`;
+    }).join('') : '<div class="card muted" style="text-align:center;padding:30px">ما في مشتركين لسا. اكبس «+ مشترك جديد».</div>'}</div>`;
+  const T = id => VT.find(x => x.id === id);
+  $('#vNew').onclick = () => tenantForm(null);
+  p.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.pend) { const t = VT.find(x => (x.devices || []).some(d => !d.approved)); if (t) devForm(t); return; }
+    if (b.dataset.ext) {
+      const t = T(b.dataset.ext), d = +b.dataset.d;
+      if (!await ask(`تمدّد اشتراك «${t.name}» ${d === 365 ? 'سنة' : 'شهر'}؟`, 'مدّد')) return;
+      try { const e2 = await DB.vExtend(t.id, d); toast('صار لحد ' + e2 + ' ✓'); pCompany(); } catch (err) { toast(err.message); }
+    }
+    if (b.dataset.st) {
+      const t = T(b.dataset.st), v = b.dataset.v;
+      if (v === 'paused' && !await ask(`توقف اشتراك «${t.name}»؟ النظام بيتسكّر عنده لحد ما تشغّله (بياناته بتضل محفوظة)`, 'وقّفه')) return;
+      try { await DB.vStatus(t.id, v); toast('تمام ✓'); pCompany(); } catch (err) { toast(err.message); }
+    }
+    if (b.dataset.ed) tenantForm(T(b.dataset.ed));
+    if (b.dataset.acc) accForm(T(b.dataset.acc));
+    if (b.dataset.dev) devForm(T(b.dataset.dev));
+  };
+}
+function tenantForm(t) {
+  const n = !t; t = t || { name: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 2, notes: '' };
+  const in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+  open(`<h2>${n ? 'مشترك جديد' : 'تعديل: ' + esc(t.name)}</h2><form id="tf" class="grid1">
+    <div class="grid2"><label>اسم المحل<input name="name" required value="${esc(t.name)}"></label><label>اسم صاحب المحل<input name="owner_name" value="${esc(t.owner_name)}"></label></div>
+    <div class="grid2"><label>رقم الجوال<input name="phone" inputmode="tel" dir="ltr" value="${esc(t.phone)}"></label><label>عدد الأجهزة المسموح<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label></div>
+    <div class="grid2"><label>الاشتراك<select name="plan"><option ${t.plan === 'شهري' ? 'selected' : ''}>شهري</option><option ${t.plan === 'سنوي' ? 'selected' : ''}>سنوي</option></select></label><label>السعر (₪)<input name="price" type="number" step="0.01" min="0" value="${esc(t.price)}"></label></div>
+    <div class="grid2"><label>من تاريخ<input name="starts_at" type="date" value="${esc(t.starts_at)}"></label><label>لحد تاريخ<input name="ends_at" type="date" value="${esc(t.ends_at || in30)}"></label></div>
+    ${n ? `<fieldset class="card" style="background:var(--soft);border:0"><b>حساب صاحب المحل</b><p class="muted" style="margin:4px 0 8px">بيفوت فيه على نظامه. إذا تركت كلمة السر فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
+      <label>الإيميل<input name="owner_email" type="email" dir="ltr" autocomplete="off" value=""></label>
+      <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label></fieldset>` : `<label>إيميل صاحب المحل<input name="owner_email" type="email" dir="ltr" value="${esc(t.owner_email)}"></label>`}
+    <label>ملاحظات<textarea name="notes" rows="2">${esc(t.notes)}</textarea></label>
+    <div class="row"><button class="btn">${n ? 'ضيف المشترك' : 'احفظ'}</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`, true);
+  $('#tf').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('.btn'); btn.disabled = true;
+    const row = Object.fromEntries(['name', 'owner_name', 'phone', 'max_devices', 'plan', 'price', 'starts_at', 'ends_at', 'notes', 'owner_email'].map(k => [k, String(f.get(k) || '').trim()]));
+    if (!n) row.id = t.id;
+    try {
+      const tid = await DB.vSave(row);
+      if (n && row.owner_email) {
+        try { const r = await DB.vAdmin({ op: 'add_user', tenant_id: tid, email: row.owner_email, password: String(f.get('pw') || '') }); toast(r.invited ? 'انضاف ✓ وبعتنا إيميل لصاحب المحل يختار كلمة السر' : 'انضاف ✓ والحساب جاهز'); }
+        catch (err) { toast('المشترك انضاف، بس الحساب ما انعمل: ' + err.message); }
+      } else toast('انحفظ ✓');
+      close(); pCompany();
+    } catch (err) { btn.disabled = false; toast(err.message); }
+  };
+}
+function accForm(t) {
+  const acc = (t.users || []).filter(u => !u.vendor);
+  open(`<h2>👤 حساب ${esc(t.name)}</h2>
+    ${acc.length ? acc.map(u => `<div class="sum" style="align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0"><b dir="ltr" style="flex:1;min-width:180px">${esc(u.email)}</b><button class="btn sm ghost" data-rs="${esc(u.email)}">ابعت رابط كلمة سر جديدة</button><button class="btn sm ghost" data-rm="${esc(u.user_id)}">شيل الحساب</button></div>`).join('') : '<p class="muted">لسا ما إله حساب.</p>'}
+    <form id="af" style="margin-top:12px"><b>${acc.length ? 'ضيف حساب ثاني لنفس المحل' : 'اعمل حساب لصاحب المحل'}</b>
+      <label>الإيميل<input name="e" type="email" dir="ltr" required autocomplete="off" value="${acc.length ? '' : esc(t.owner_email || '')}"></label>
+      <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label>
+      <p class="muted" style="margin:0">إذا تركتها فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
+      <div class="row"><button class="btn">اعمل الحساب</button><button type="button" class="btn ghost" data-x>سكّر</button></div></form>`, true);
+  $('#mod').onclick = async e => {
+    const b = e.target.closest('[data-rs],[data-rm]'); if (!b) return;
+    try {
+      if (b.dataset.rs) { await DB.vAdmin({ op: 'reset', email: b.dataset.rs }); toast('بعتنا رابط على ' + b.dataset.rs + ' ✓'); }
+      else if (await ask('تشيل هاد الحساب؟ ما عاد يقدر يفوت، وأجهزته بتنحذف. بيانات المحل بتضل.', 'شيله')) { await DB.vAdmin({ op: 'remove_user', user_id: b.dataset.rm }); toast('انشال ✓'); close(); pCompany(); }
+    } catch (err) { toast(err.message); }
+  };
+  $('#af').onsubmit = async e => {
+    e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('.btn'); btn.disabled = true;
+    try { const r = await DB.vAdmin({ op: 'add_user', tenant_id: t.id, email: String(f.get('e')).trim(), password: String(f.get('pw') || '') }); toast(r.invited ? 'انعمل ✓ وبعتنا إيميل يختار كلمة السر' : 'الحساب جاهز ✓'); close(); pCompany(); }
+    catch (err) { btn.disabled = false; toast(err.message); }
+  };
+}
+function devForm(t) {
+  const L = t.devices || [];
+  open(`<h2>📱 أجهزة ${esc(t.name)}</h2><p class="muted">مسموحله ${t.max_devices} ${t.max_devices === 1 ? 'جهاز' : 'أجهزة'}. أي جهاز جديد بيفوت بيستنّى لحد ما تفعّله.</p>
+    <div id="dl">${L.length ? L.map(d => `<div class="sum" style="border-bottom:1px solid var(--line);padding:10px 0;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:180px"><b dir="ltr" style="letter-spacing:2px">${esc(d.code)}</b> · ${esc(d.label || 'جهاز')}<br><small class="muted">${esc(d.email)} · آخر مرة ${esc(fdate(d.last_seen))}</small></span>${d.approved ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّل</span>' : '<span class="badge" style="background:#fde7c8;color:#8a4b00">بستنّى</span>'}<button class="btn sm ${d.approved ? 'ghost' : ''}" data-dv="${esc(d.id)}" data-ok="${d.approved ? '0' : '1'}">${d.approved ? 'وقّفه' : 'فعّله'}</button><button class="btn ghost sm" data-dv="${esc(d.id)}" data-ok="x">احذف</button></div>`).join('') : '<p class="muted">لسا ما فات من ولا جهاز.</p>'}</div>
+    <div class="row" style="margin-top:12px"><button class="btn ghost" data-x>سكّر</button></div>`, true);
+  $('#mod').onclick = async e => {
+    const b = e.target.closest('[data-dv]'); if (!b) return;
+    if (b.dataset.ok === 'x' && !await ask('تحذف هاد الجهاز؟ إذا رجع فات بيطلب تفعيل من جديد', 'احذف')) return;
+    try { await DB.vDevice(b.dataset.dv, b.dataset.ok === 'x' ? null : b.dataset.ok === '1'); toast('تمام ✓'); VT = await DB.vTenants(); const t2 = VT.find(x => x.id === t.id); close(); if (t2) devForm(t2); if (S.tab === 'company') pCompany(); } catch (err) { toast(err.message); }
+  };
 }
 
 /* ===================== تشغيل ===================== */
