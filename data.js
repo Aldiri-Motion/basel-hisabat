@@ -147,6 +147,12 @@ window.DB = (() => {
     async logout() { if (LIVE) await sb.auth.signOut(); },
     async devices() { return chk(await sb.rpc('device_list')) || []; },
     async deviceSet(id, ok) { chk(await sb.rpc('device_set', { did: id, ok })); },
+    // إشعارات حتى لو التطبيق مسكّر
+    pushUrl: (CFG.supabaseUrl || '') + '/functions/v1/push',
+    async pushKey() { const r = await fetch(this.pushUrl + '?op=key'); const j = await r.json(); if (!j.key) throw new Error('key'); return j.key; },
+    async pushSave(s) { chk(await sb.rpc('push_save', { s })); },
+    async pushRemove(ep) { chk(await sb.rpc('push_remove', { ep })); },
+    async pushTest(ep) { const r = await fetch(this.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'test', endpoint: ep }) }); return r.json(); },
     isRecovery() { return LIVE && RECOVERY; },
     async forgot(email) { if (!LIVE) throw new Error('بالنسخة التجريبية ما في كلمة سر'); chk(await sb.auth.resetPasswordForEmail(email, location.protocol.startsWith('http') ? { redirectTo: location.origin + location.pathname } : {})); },
     async verifyCode(email, token) { chk(await sb.auth.verifyOtp({ email, token, type: 'recovery' })); },

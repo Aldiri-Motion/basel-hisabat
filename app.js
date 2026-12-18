@@ -265,7 +265,7 @@ async function render() {
   if ($('#rst')) $('#rst').onclick = async () => { if (await ask('بدك ترجّع الأمثلة من الأول؟ كل إشي ضفته رح ينمسح')) { DB.resetDemo(); S.ticket = []; S.shop = null; await refresh(); render(); } };
   await loadData();
   showTab();
-  setTimeout(dailyAlertNotify, 1500);
+  pushRefresh().finally(() => setTimeout(dailyAlertNotify, 1500));
   startUpdateChecks();
 }
 async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases'].map(t => DB.all(t))); }
@@ -942,7 +942,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.5.1';
+const APP_VER = '1.6.0';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -974,7 +974,7 @@ async function checkUpdate(manual) {
   VERINFO = info;
   if (verCmp(info.version, APP_VER) > 0) {
     updBar(info);
-    if (lsGet('bayya3_upd_notified') !== info.version) {
+    if (!PUSH_ON && lsGet('bayya3_upd_notified') !== info.version) {
       const L = notesSince(info, APP_VER, info.version), first = (L[0] && L[0].notes) || [];
       if (await notify(`بيّاع: في تحديث جديد (${info.version})`, (first.slice(0, 3).map(n => '• ' + n).join('\n') || 'تحسينات جديدة') + '\nافتح بيّاع واكبس «حدّث هلق» — بياناتك محفوظة', 'update')) lsSet('bayya3_upd_notified', info.version);
     }
@@ -1025,27 +1025,55 @@ async function notify(title, body, tag) {
   try { new Notification(title, opt); return true; } catch (e) { return false; }
 }
 async function dailyAlertNotify() {
-  if (!canNotify() || Notification.permission !== 'granted') return;
+  if (!canNotify() || Notification.permission !== 'granted' || PUSH_ON) return;
   const k = 'bayya3_notified', d = today(); let last = null; try { last = localStorage.getItem(k); } catch (e) {}
   if (last === d) return;
   const L = alertsList(); if (!L.length) return;
   if (await notify('بيّاع · تنبيهات اليوم', L.join('\n'), 'daily')) { try { localStorage.setItem(k, d); } catch (e) {} }
 }
+/* إشعارات حتى لو التطبيق مسكّر (Web Push): بيشتغل على أندرويد (Chrome) والكمبيوتر، وعلى الآيفون بس لما يكون بيّاع مضاف للشاشة الرئيسية */
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () => (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+const canPush = () => !!(DB.LIVE && canNotify() && 'serviceWorker' in navigator && 'PushManager' in window && location.protocol === 'https:');
+let PUSH_ON = false;
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4), b = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushSubscribe() {
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(await DB.pushKey()) });
+  await DB.pushSave(sub.toJSON()); PUSH_ON = true; return sub;
+}
+async function pushRefresh() { // كل ما يفتح: إذا كان مفعّل منتأكد إنه لسا مسجّل عالسيرفر
+  if (!canPush() || Notification.permission !== 'granted') return;
+  try { await pushSubscribe(); } catch (e) {}
+}
 function notifyCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  const st = !canNotify() ? 'na' : Notification.permission;
-  box.innerHTML = `<h2>🔔 الإشعارات</h2><p class="muted">بيّاع بيبعتلك إشعار على الجوال كل يوم أول ما تفتحه إذا في بضاعة خلصت أو قرّبت تخلص أو تاريخها قرّب ينتهي.</p>
-    ${st === 'na' ? '<p class="muted">الإشعارات مش مدعومة على هاد الجهاز أو المتصفح.</p>' : st === 'denied' ? '<p style="color:var(--bad)">الإشعارات مسكّرة لبيّاع. افتحها من إعدادات المتصفح أو الجوال (الإشعارات ← بيّاع ← اسمح).</p>' : ''}
-    <div class="row" style="gap:8px;flex-wrap:wrap">${st === 'default' ? '<button class="btn" id="nOn">فعّل الإشعارات</button>' : ''}${st === 'granted' ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span>' : ''}${st !== 'na' && st !== 'denied' ? '<button class="btn ghost" id="nTest">ابعتلي إشعار تجربة</button>' : ''}</div>`;
+  const st = !canNotify() ? 'na' : Notification.permission, push = canPush();
+  const iosHint = isIOS() && !isStandalone() ? '<p class="muted">📱 على الآيفون: افتح بيّاع من Safari، اكبس زر المشاركة ← «إضافة للشاشة الرئيسية»، وافتحه من الأيقونة، وبعدين فعّل الإشعارات من هون.</p>' : '';
+  box.innerHTML = `<h2>🔔 الإشعارات</h2>
+    <p class="muted">${push ? 'بيوصلك إشعار على هاد الجهاز <b>حتى لو بيّاع مسكّر</b>: لما ينزل تحديث جديد، لما صنف يخلص أو يقرّب يخلص، لما ينضاف صنف جديد، وكل يوم الصبح إذا في تواريخ قرّبت تنتهي.' : 'بيّاع بيبعتلك إشعار أول ما تفتحه إذا في بضاعة خلصت أو قرّبت تخلص أو في تحديث جديد.'}</p>
+    ${iosHint}
+    ${st === 'na' ? '<p class="muted">الإشعارات مش مدعومة على هاد الجهاز أو المتصفح. جرّب من Chrome.</p>' : st === 'denied' ? '<p style="color:var(--bad)">الإشعارات مسكّرة لبيّاع. افتحها من إعدادات المتصفح أو الجوال (الإشعارات ← بيّاع ← اسمح) وارجع لهون.</p>' : ''}
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${st === 'default' ? '<button class="btn" id="nOn">فعّل الإشعارات</button>' : ''}<span id="nSt">${st === 'granted' ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span>' : ''}</span>${st !== 'na' && st !== 'denied' ? '<button class="btn ghost" id="nTest">ابعتلي إشعار تجربة</button>' : ''}</div>`;
   $('#panel').appendChild(box);
+  const mark = () => { if ($('#nSt')) $('#nSt').innerHTML = `<span class="badge" style="background:#d9f3e6;color:#13623f">${PUSH_ON ? 'مفعّلة ✓ حتى لو بيّاع مسكّر' : 'مفعّلة ✓'}</span>`; };
+  const enable = async () => {
+    if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { toast('ما سمحت بالإشعارات'); pSettings(); return false; } }
+    if (canPush()) { try { await pushSubscribe(); } catch (e) { toast('الإشعار بيوصل وإنت فاتح بيّاع بس — ما قدرنا نسجّل الجهاز هلق'); } }
+    mark(); return true;
+  };
+  if (st === 'granted' && push) pushRefresh().then(mark);
   const test = async () => {
-    if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { toast('ما سمحت بالإشعارات'); return pSettings(); } }
+    if (!(await enable())) return;
+    if (PUSH_ON) {
+      try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); const r = await DB.pushTest(sub.endpoint); toast(r && r.sent ? 'بعتنا إشعار من السيرفر ✓ سكّر بيّاع وجرّب كمان مرة' : 'ما وصل، جرّب كمان شوي'); return; } catch (e) {}
+    }
     const L = alertsList();
     const ok = await notify('بيّاع 🔔 إشعار تجربة', L.length ? L.join('\n') : 'الإشعارات شغّالة ✓ وكل البضاعة تمام', 'test');
     toast(ok ? 'بعتنالك إشعار ✓' : 'ما زبط الإشعار على هاد الجهاز');
-    if (ok) try { localStorage.setItem('bayya3_notified', today()); } catch (e) {}
   };
-  if ($('#nOn')) $('#nOn').onclick = async () => { const r = await Notification.requestPermission(); if (r === 'granted') { await test(); } else toast('ما سمحت بالإشعارات'); pSettings(); };
+  if ($('#nOn')) $('#nOn').onclick = async () => { if (await enable()) { toast('تمام ✓ الإشعارات شغّالة'); pSettings(); } };
   if ($('#nTest')) $('#nTest').onclick = test;
 }
 

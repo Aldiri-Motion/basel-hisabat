@@ -1,5 +1,5 @@
 // ذاكرة بسيطة لملفات التطبيق: بيفتح بسرعة، وبيجيب آخر نسخة لما يكون في نت
-const CACHE = 'bayya3-v10';
+const CACHE = 'bayya3-v11';
 const SHELL = ['./', 'index.html', 'app.js', 'data.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'zxing.min.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -11,5 +11,11 @@ self.addEventListener('fetch', e => {
 // لما تكبس على الإشعار بيفتح بيّاع
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : clients.openWindow('./')));
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => cs.length ? cs[0].focus() : clients.openWindow(url)));
+});
+// إشعار جاي من السيرفر (حتى لو بيّاع مسكّر)
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'بيّاع', { body: d.body || '', tag: d.tag || 'bayya3', renotify: true, icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar', data: { url: d.url || './' } }));
 });
