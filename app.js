@@ -30,7 +30,7 @@ function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.remove
 function open(html, side) { const m = $('#mod'); m.onclick = null; m.className = 'mod' + (side ? ' side' : ''); m.innerHTML = '<button class="x" data-x aria-label="سكّر">×</button>' + html; $('#ov').classList.remove('hide'); }
 function close() { stopCam(); $('#ov').classList.add('hide'); $('#mod').innerHTML = ''; }
 $('#ov').addEventListener('click', e => { if (e.target.id === 'ov' || e.target.closest('[data-x]')) close(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (document.getElementById('camOv')) stopCam(); else close(); } });
 function ask(msg, yes = 'أكيد') {
   return new Promise(res => {
     open(`<h2 style="font-size:20px;margin:6px 0 16px">${esc(msg)}</h2><div class="row"><button class="btn" id="aY">${esc(yes)}</button><button class="btn ghost" id="aN">لا، رجوع</button></div>`);
@@ -249,7 +249,7 @@ async function render() {
       ${NAV.map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
-      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.set.business_name)}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div></div>
+      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.set.business_name)}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${hasCamera() ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
       ${S.shops.length > 1 ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
       <div id="panel"></div>
@@ -260,6 +260,7 @@ async function render() {
   const drawer = on => { side.classList.toggle('open', on); sbg.classList.toggle('open', on); document.body.style.overflow = on ? 'hidden' : ''; };
   side.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { drawer(false); go(b.dataset.t); } });
   $('#menuB').onclick = () => drawer(true); sbg.onclick = () => drawer(false);
+  if ($('#camB')) $('#camB').onclick = () => camScan(onScan); // من أي مكان: صنف معروف بيطلع كرته، جديد بيفتح فورم الإضافة والباركود معبّى
   if ($('#out')) $('#out').onclick = async () => { await DB.logout(); render(); };
   if ($('#rst')) $('#rst').onclick = async () => { if (await ask('بدك ترجّع الأمثلة من الأول؟ كل إشي ضفته رح ينمسح')) { DB.resetDemo(); S.ticket = []; S.shop = null; await refresh(); render(); } };
   await loadData();
@@ -459,10 +460,10 @@ function salesDay() {
   };
 }
 function salesPos() {
-  const hasCam = 'BarcodeDetector' in window && navigator.mediaDevices;
+  const hasCam = hasCamera();
   const custs = A.custs.filter(c => c.shop_id === S.shop);
   $('#sbody').innerHTML = `<div class="pos">
-    <div><div class="row" style="margin-bottom:10px"><input id="bc" placeholder="امسح الباركود أو اكتب اسم الصنف" autocomplete="off" style="flex:1">${hasCam ? '<button class="btn ghost" id="cam">مسح بالكاميرا</button>' : ''}</div><div class="tiles" id="tiles"></div></div>
+    <div><div class="row" style="margin-bottom:10px"><input id="bc" placeholder="امسح الباركود أو اكتب اسم الصنف" autocomplete="off" style="flex:1">${hasCam ? '<button class="btn ghost" id="cam">📷 امسح بالكاميرا</button>' : ''}</div><div class="tiles" id="tiles"></div></div>
     <div class="card ticket"><h2>الفاتورة</h2><div id="tl"></div>
       <label style="margin-top:10px">خصم<input id="disc" type="number" min="0" step="0.5" value="${S.tDisc || ''}" placeholder="0"></label>
       <div class="sum t" style="margin:10px 0"><span>المجموع</span><span class="price" id="ttot"></span></div>
@@ -497,21 +498,82 @@ function salesPos() {
     try { const o = await DB.posSale({ shop_id: S.shop, items, discount: S.tDisc || 0, method: S.tMethod, customer_id: S.tMethod === 'debt' ? S.tCust : null, source: 'pos' }); S.ticket = []; S.tDisc = 0; S.tMethod = 'cash'; S.tCust = ''; await refresh(); await loadData(); pSales(); toast('تمت البيعة #' + o.number); }
     catch (err) { $('#done').disabled = false; toast(err.message); }
   };
-  if ($('#cam')) $('#cam').onclick = () => scan(code => { const p = prods.find(x => x.barcode === code); if (p) { add(p); toast('انضاف: ' + p.name); } else toast('ما لقينا الباركود ' + code); });
+  if ($('#cam')) $('#cam').onclick = () => scan(code => { const p = prods.find(x => x.barcode === code); if (p) { add(p); toast('انضاف: ' + p.name); } else { stopCam(); newFromScan(code); } });
 }
-let camStream = null, camLoop = null;
-function stopCam() { if (camLoop) cancelAnimationFrame(camLoop); camLoop = null; if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null; }
-async function scan(onCode) {
-  open('<h2 style="font-size:20px;margin-bottom:10px">وجّه الكاميرا عالباركود</h2><video id="vid" playsinline muted style="width:100%;border-radius:14px;background:#000"></video>');
+/* ===== قراءة الباركود بكاميرا الجوال =====
+   بنستعمل BarcodeDetector إذا الجهاز بيدعمه، وإلا بنحمّل مكتبة ZXing (ببلاش) */
+const hasCamera = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+let camStream = null, camLoop = null, camReader = null;
+function stopCam() {
+  if (camLoop) cancelAnimationFrame(camLoop); camLoop = null;
+  if (camReader) { try { camReader.reset(); } catch (e) {} camReader = null; }
+  if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
+  const o = document.getElementById('camOv'); if (o) o.remove();
+}
+let zxingP = null;
+// قارئ الباركود: أول إشي من نفس الموقع (zxing.min.js)، وإذا مش موجود من jsdelivr
+const loadJs = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); });
+const zxingLib = () => zxingP || (zxingP = (async () => {
+  if (window.ZXing) return window.ZXing;
+  for (const src of ['zxing.min.js', 'https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js']) { try { await loadJs(src); if (window.ZXing) return window.ZXing; } catch (e) {} }
+  zxingP = null; throw new Error('ما قدرنا نحمّل قارئ الباركود');
+})());
+function beep() { try { navigator.vibrate && navigator.vibrate(80); const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1800; g.gain.value = 0.15; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 120); } catch (e) {} }
+/* once=true: بتسكّر بعد أول كود. once=false: بتضل مفتوحة (للكاشير) */
+async function camScan(onCode, once = true) {
+  if (!hasCamera()) return toast('هاد الجهاز ما فيه كاميرا أو المتصفح ما بيسمح');
+  stopCam();
+  const ov = document.createElement('div'); ov.id = 'camOv';
+  ov.innerHTML = `<div class="camBox"><div class="camTop"><b>وجّه الكاميرا عالباركود</b><button type="button" class="btn ghost sm" id="camX">سكّر</button></div><div class="camV"><video id="camVid" playsinline muted autoplay></video><div class="camLine"></div></div><div class="camMsg" id="camMsg">${once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة'}</div><form class="camIn" id="camF"><input id="camIn" inputmode="numeric" autocomplete="off" placeholder="أو اكتب رقم الباركود بإيدك"><button class="btn sm">تم</button></form></div>`;
+  document.body.appendChild(ov);
+  $('#camX').onclick = stopCam; ov.onclick = e => { if (e.target === ov) stopCam(); };
+  let last = '', lastT = 0;
+  const got = code => {
+    code = String(code || '').trim(); if (!code) return; const now = Date.now();
+    if (code === last && now - lastT < 1800) return; last = code; lastT = now; beep();
+    if (once) { stopCam(); onCode(code); } else { const m = $('#camMsg'); if (m) m.textContent = '✓ ' + code; onCode(code); }
+  };
+  $('#camF').onsubmit = e => { e.preventDefault(); const c = $('#camIn').value.trim(); if (c) { $('#camIn').value = ''; last = ''; got(c); } };
+  const v = $('#camVid');
   try {
-    const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39'] });
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-    const v = $('#vid'); v.srcObject = camStream; await v.play();
-    let last = '';
-    const tick = async () => { try { const r = await det.detect(v); if (r[0] && r[0].rawValue !== last) { last = r[0].rawValue; onCode(last); setTimeout(() => { last = ''; }, 1500); } } catch (e) {} if (camStream) camLoop = requestAnimationFrame(tick); };
-    tick();
-  } catch (e) { close(); toast('ما قدرنا نفتح الكاميرا'); }
+    if ('BarcodeDetector' in window) {
+      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'] });
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
+      if (!document.getElementById('camOv')) return stopCam();
+      v.srcObject = camStream; await v.play();
+      const tick = async () => { if (!camStream) return; try { const r = await det.detect(v); if (r[0]) got(r[0].rawValue); } catch (e) {} if (camStream) camLoop = requestAnimationFrame(tick); };
+      tick();
+    } else {
+      $('#camMsg').textContent = 'لحظة، عم نجهّز القارئ…';
+      const Z = await zxingLib(); if (!document.getElementById('camOv')) return;
+      camReader = new Z.BrowserMultiFormatReader();
+      await camReader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, res => { if (res) got(res.getText()); });
+      camStream = v.srcObject;
+      $('#camMsg').textContent = once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة';
+    }
+  } catch (e) {
+    // الكاميرا ما فتحت: منخلّي الشباك مفتوح عشان يقدر يكتب الرقم بإيده
+    if (camReader) { try { camReader.reset(); } catch (x) {} camReader = null; }
+    if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
+    const m = $('#camMsg'); if (m) { m.style.color = 'var(--bad)'; m.textContent = e && e.name === 'NotAllowedError' ? 'لازم تسمح للكاميرا من إعدادات المتصفح — أو اكتب الرقم تحت' : 'ما قدرنا نفتح الكاميرا — اكتب الرقم تحت'; }
+    if ($('#camIn')) $('#camIn').focus();
+  }
 }
+async function scan(onCode) { return camScan(onCode, false); }
+
+/* بندوّر على اسم وصورة الصنف من الباركود (قاعدة بيانات مفتوحة ومجانية) */
+async function lookupBarcode(code) {
+  if (!/^\d{8,14}$/.test(code)) return null;
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 6000);
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=product_name,product_name_ar,brands,quantity,image_front_url`, { signal: ctl.signal });
+    clearTimeout(t); if (!r.ok) return null; const j = await r.json();
+    if (j.status !== 1 || !j.product) return null; const p = j.product;
+    const name = [p.product_name_ar || p.product_name || '', p.quantity || ''].join(' ').trim();
+    return name || p.image_front_url ? { name: name || (p.brands || ''), image: p.image_front_url || '' } : null;
+  } catch (e) { return null; }
+}
+
 /* ===== طابعة جهاز الكاشير المحمول (Sunmi) =====
    جوا تطبيق الأندرويد بيكون في window.SunmiPOS، فبنرسم الفاتورة كصورة (عشان العربي يطلع صح) ونبعتها للطابعة */
 const POS = () => (window.SunmiPOS && typeof window.SunmiPOS.printImage === 'function') ? window.SunmiPOS : null;
@@ -693,6 +755,7 @@ function pStock() {
       </div>
       <input id="stQ" type="search" placeholder="دوّر على صنف" value="${esc(stockQ)}" style="max-width:260px">
       <button class="btn" id="stAdd">+ صنف جديد</button>
+      <button class="btn ghost" id="stScan">📷 امسح باركود</button>
       <button class="btn ghost" id="stSend">ابعتها عالواتس</button>
     </div>
     <div class="card"><div class="scroll"><table class="t" id="stT"></table></div></div>
@@ -707,6 +770,7 @@ function pStock() {
     $('#stT').innerHTML = `<thead><tr><th>الصنف</th>${S.shop === 'all' ? '<th>المحل</th>' : ''}<th class="hm">التصنيف</th><th class="n">ضايل</th><th class="n hm">قيمته عليك</th><th>الحالة</th></tr></thead><tbody>` +
       (L.length ? L.map(p => { const st = state(p); return `<tr><td><div style="display:flex;gap:10px;align-items:flex-start"><img src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}" style="width:54px;height:54px;border-radius:10px;object-fit:cover;flex:none;cursor:pointer;background:var(--soft)"><div><b data-ed="${esc(p.id)}" style="cursor:pointer" title="اضغط لتعديل الصنف">${esc(p.name)}</b><div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-in="${esc(p.id)}">+ وصل</button><button class="btn ghost sm" data-fix="${esc(p.id)}">عدّل</button></div></div></div></td>${S.shop === 'all' ? `<td>${esc(shopName(p.shop_id))}</td>` : ''}<td class="muted hm">${esc(cn(p.category_id))}</td><td class="n"><b style="font-size:17px;color:${st === 'ok' ? 'inherit' : 'var(--bad)'}">${fq(p.stock)}</b> ${esc(p.unit || '')}</td><td class="n hm">${esc(money(Math.max(0, p.stock) * (+p.cost || 0)))}</td><td>${st === 'out' ? '<span class="badge" style="background:#fde2e1;color:#9b1c1c">خلص</span>' : st === 'low' ? '<span class="badge" style="background:#fff1cc;color:#7a5200">قرّب يخلص</span>' : '<span class="badge" style="background:#d9f3e6;color:#13623f">متوفر</span>'}</td></tr>`; }).join('') : `<tr><td colspan="7" class="muted" style="padding:22px;text-align:center">ما في أصناف لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف أول صنف</button></td></tr>`) + '</tbody>';
     if ($('#stNew')) $('#stNew').onclick = stockNewProd;
+    if ($('#stScan')) $('#stScan').onclick = () => camScan(onScan);
   };
   draw();
   $('#stF').onclick = e => { const b = e.target.closest('[data-sf]'); if (b) { stockF = b.dataset.sf; pStock(); } };
@@ -948,7 +1012,7 @@ function stockMove(id, mode) {
 /* ----- الأصناف ----- */
 function pProducts() {
   const cn = id => (S.cats.find(c => c.id === id) || {}).name || 'بدون تصنيف';
-  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button></div><div class="list" id="plist"></div>`;
+  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">📷 امسح باركود</button></div><div class="list" id="plist"></div>`;
   const draw = () => {
     const q = $('#pq').value.trim();
     const L = S.prods.filter(p => p.shop_id === S.shop && (!q || p.name.includes(q) || (p.barcode || '').includes(q)));
@@ -960,6 +1024,7 @@ function pProducts() {
   };
   draw(); $('#pq').oninput = draw;
   $('#newP').onclick = () => productForm();
+  $('#pScan').onclick = () => camScan(onScan);
   $('#plist').onclick = async e => {
     const ed = e.target.closest('[data-ed]'), dl = e.target.closest('[data-dl]');
     if (ed) productForm(S.prods.find(p => p.id === ed.dataset.ed));
@@ -978,7 +1043,7 @@ function productForm(p) {
       <label>الوحدة<select name="unit">${UNITS.map(u => `<option ${u === (p.unit || 'حبة') ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
     <div class="grid2"><label>السعر اللي عليك (التكلفة)<input name="cost" type="number" step="0.01" min="0" required value="${esc(p.cost)}"></label><label>سعر البيع<input name="price" type="number" step="0.01" min="0" required value="${esc(p.price)}"></label></div>
     <div class="margin" id="mg"></div>
-    <div class="grid2"><label>الكمية الموجودة<input name="stock" type="number" step="0.001" required value="${esc(p.stock)}"></label><label>الباركود (اختياري)<input name="barcode" inputmode="numeric" value="${esc(p.barcode || '')}"></label></div>
+    <div class="grid2"><label>الكمية الموجودة<input name="stock" type="number" step="0.001" required value="${esc(p.stock)}"></label><label>باركود الصنف<div class="bcRow"><input name="barcode" inputmode="numeric" autocomplete="off" placeholder="امسحه أو اكتبه" value="${esc(p.barcode || '')}"><button type="button" class="btn ghost" id="bcCam" title="امسح بالكاميرا">📷</button></div><small class="muted" id="bcMsg">امسح بالمسدس أو بالكاميرا وبننزّله لحاله</small></label></div>
     <div class="grid2"><label>تاريخ الانتهاء (اختياري)<input name="expiry" type="date" value="${esc(p.expiry || '')}"></label><label class="tog" style="margin-top:22px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> الصنف شغّال</label></div>
     <button class="btn" id="psv">احفظ</button></form>`);
   const th = () => { $('#th').innerHTML = ims.length ? ims.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-ri="${i}" aria-label="شيل الصورة">×</button></div>`).join('') : '<span class="muted" style="font-size:14px">ما في صورة لسا</span>'; };
@@ -992,6 +1057,28 @@ function productForm(p) {
     btn.disabled = false; btn.textContent = 'احفظ'; e.target.value = '';
   };
   $('#pcam').onchange = up; $('#pgal').onchange = up;
+  /* الباركود: لما ينقرا (كاميرا أو مسدس) بنفحص إذا مكرر وبندوّر على اسمه وصورته */
+  const bcIn = $('#pf2 [name=barcode]'), bcMsg = $('#bcMsg');
+  const gotBc = async code => {
+    code = String(code || '').trim(); bcIn.value = code; if (!code) return;
+    const dup = S.prods.find(x => x.barcode === code && x.id !== p.id && x.shop_id === S.shop);
+    if (dup) { bcMsg.innerHTML = `<span style="color:var(--bad)">⚠️ هاد الباركود لصنف «${esc(dup.name)}»</span>`; return; }
+    bcMsg.innerHTML = '✓ انقرا الباركود: <b dir="ltr">' + esc(code) + '</b>';
+    const nm = $('#pf2 [name=name]');
+    if (p.id && nm.value.trim()) return;
+    bcMsg.innerHTML += ' · عم ندوّر على اسمه…';
+    const info = await lookupBarcode(code);
+    if (bcIn.value.trim() !== code) return;
+    if (info) {
+      if (!nm.value.trim() && info.name) nm.value = info.name;
+      if (!ims.length && info.image) { ims = [info.image]; th(); }
+      bcMsg.innerHTML = '✓ <b dir="ltr">' + esc(code) + '</b> · لقينا اسمه' + (info.image ? ' وصورته' : '') + '، راجعه وحط السعر';
+    } else bcMsg.innerHTML = '✓ <b dir="ltr">' + esc(code) + '</b> · صنف جديد، اكتب اسمه وسعره';
+  };
+  $('#bcCam').onclick = () => camScan(gotBc);
+  bcIn.addEventListener('keydown', e => { if (e.key === 'Enter') setTimeout(() => gotBc(bcIn.value), 0); });
+  bcIn.addEventListener('change', () => gotBc(bcIn.value));
+  if (!p.id && p.barcode && !p.name) gotBc(p.barcode);
   $('#pf2').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target);
     const row = { shop_id: S.shop, name: f.get('name').trim(), category_id: f.get('category_id') || null, unit: f.get('unit'), price: +f.get('price') || 0, cost: +f.get('cost') || 0, stock: +f.get('stock') || 0, barcode: f.get('barcode').trim(), expiry: f.get('expiry') || null, active: !!f.get('active'), images: ims };
