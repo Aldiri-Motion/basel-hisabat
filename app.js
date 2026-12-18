@@ -990,7 +990,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.8.3';
+const APP_VER = '1.9.0';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1314,7 +1314,10 @@ async function devicesCard() {
 /* ===================== لوحة الشركة (صاحب بيّاع) =====================
    المشتركين (المحلات) واشتراكاتهم وحساباتهم وأجهزتهم */
 let VT = [];
+const LIFE = 'شراء كامل';
+const planName = p => p === LIFE ? 'شراء كامل للنظام' : p === 'سنوي' ? 'اشتراك سنوي' : 'اشتراك شهري';
 const subBadge = t => {
+  if (t.plan === LIFE) return t.status === 'paused' ? '<span class="badge" style="background:#eee;color:#555">موقوف</span>' : '<span class="badge" style="background:#e5e9ff;color:#2a3a8f">♾️ مشترى</span>';
   if (t.status === 'paused') return '<span class="badge" style="background:#eee;color:#555">موقوف</span>';
   if (t.days_left < 0) return '<span class="badge" style="background:#fde2e1;color:#9b1c1c">منتهي</span>';
   if (t.days_left <= 7) return `<span class="badge" style="background:#fff1cc;color:#7a5200">بيخلص بعد ${t.days_left} ${t.days_left === 1 ? 'يوم' : 'أيام'}</span>`;
@@ -1324,15 +1327,19 @@ async function pCompany() {
   const p = $('#panel');
   p.innerHTML = '<div class="card muted">لحظة، عم نجيب المشتركين…</div>';
   try { VT = await DB.vTenants(); } catch (e) { p.innerHTML = `<div class="card" style="color:var(--bad)">ما قدرنا نجيب المشتركين: ${esc(e.message)}</div>`; return; }
-  const act = VT.filter(t => t.active), soon = VT.filter(t => t.active && t.days_left <= 7), off = VT.filter(t => !t.active);
+  const act = VT.filter(t => t.active), soon = VT.filter(t => t.active && t.plan !== LIFE && t.days_left <= 7), off = VT.filter(t => !t.active);
   const pend = VT.reduce((s, t) => s + (t.devices || []).filter(d => !d.approved).length, 0);
-  const income = act.reduce((s, t) => s + (+t.price || 0) * (t.plan === 'سنوي' ? 1 / 12 : 1), 0);
+  const subs = act.filter(t => t.plan !== LIFE), bought = VT.filter(t => t.plan === LIFE);
+  const income = subs.reduce((s, t) => s + (+t.price || 0) * (t.plan === 'سنوي' ? 1 / 12 : 1), 0);
+  const sold = bought.reduce((s, t) => s + (+t.price || 0), 0);
   p.innerHTML = `
     <div class="kpis">
       <div class="card kpi"><div class="l">كل المشتركين</div><div class="v">${VT.length}</div></div>
-      <div class="card kpi"><div class="l">اشتراكهم شغّال</div><div class="v" style="color:var(--ok)">${act.length}</div></div>
+      <div class="card kpi"><div class="l">اشتراكات شغّالة</div><div class="v" style="color:var(--ok)">${subs.length}</div></div>
+      <div class="card kpi"><div class="l">اشتروا النظام كامل</div><div class="v" style="color:#2a3a8f">${bought.length}</div></div>
       <div class="card kpi"><div class="l">بيخلصو خلال أسبوع</div><div class="v" style="color:${soon.length ? '#a66300' : 'inherit'}">${soon.length}</div></div>
-      <div class="card kpi big"><div class="l">الدخل الشهري المتوقع</div><div class="v">${esc(money(income))}</div></div>
+      <div class="card kpi"><div class="l">دخل الاشتراكات بالشهر</div><div class="v">${esc(money(income))}</div></div>
+      <div class="card kpi big"><div class="l">مجموع بيع النظام</div><div class="v">${esc(money(sold))}</div></div>
     </div>
     ${pend ? `<div class="alerts"><button class="al warn" data-pend="1">📱 في ${pend} ${pend === 1 ? 'جهاز' : 'أجهزة'} بستنّى تفعيل</button></div>` : ''}
     ${off.length ? `<div class="alerts"><span class="al bad">⛔ ${off.length} مشترك اشتراكه منتهي أو موقوف</span></div>` : ''}
@@ -1343,16 +1350,16 @@ async function pCompany() {
       return `<div class="card vten">
         <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}${t.business_type ? `<br><small class="badge" style="background:var(--soft);color:var(--ink)">${esc(t.business_type)}</small>` : ''}<br><small class="muted">👤 ${esc(t.owner_name || '—')}${t.phone ? ' · 📞 <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
         <div class="vt-g">
-          <div><small class="muted">الاشتراك</small><b>${esc(t.plan)} · ${esc(money(t.price))}</b></div>
-          <div><small class="muted">لحد</small><b>${esc(t.ends_at)}</b></div>
+          <div><small class="muted">${t.plan === LIFE ? 'نوع البيع' : 'الاشتراك'}</small><b>${esc(planName(t.plan))}${+t.price ? ' · ' + esc(money(t.price)) : ''}</b></div>
+          <div><small class="muted">${t.plan === LIFE ? 'من تاريخ' : 'لحد'}</small><b>${esc(t.plan === LIFE ? t.starts_at : t.ends_at)}</b></div>
           <div><small class="muted">الحساب</small><b dir="ltr" style="font-size:14px">${acc.length ? esc(acc.map(u => u.email).join(', ')) : '<span style="color:var(--bad)">لسا ما إله حساب</span>'}</b></div>
           <div><small class="muted">الأجهزة</small><b>${ok}/${t.max_devices}${wait ? ` <span style="color:#a66300">(${wait} بستنّى)</span>` : ''}</b></div>
           <div><small class="muted">مبيعات آخر ٣٠ يوم</small><b>${esc(money(t.sales30))} <small class="muted">(${t.orders30} فاتورة)</small></b></div>
           <div><small class="muted">آخر بيعة</small><b>${t.last_sale ? esc(fdate(t.last_sale)) : '—'}</b></div>
         </div>
         <div class="vt-a">
-          <button class="btn sm" data-ext="${esc(t.id)}" data-d="30">+ شهر</button>
-          <button class="btn sm ghost" data-ext="${esc(t.id)}" data-d="365">+ سنة</button>
+          ${t.plan === LIFE ? '' : `<button class="btn sm" data-ext="${esc(t.id)}" data-d="30">+ شهر</button>
+          <button class="btn sm ghost" data-ext="${esc(t.id)}" data-d="365">+ سنة</button>`}
           <button class="btn sm ghost" data-acc="${esc(t.id)}">👤 الحساب</button>
           <button class="btn sm ghost" data-dev="${esc(t.id)}">📱 الأجهزة${wait ? ' (' + wait + ')' : ''}</button>
           <button class="btn sm ghost" data-ed="${esc(t.id)}">تعديل</button>
@@ -1389,14 +1396,17 @@ function tenantForm(t) {
     <div class="grid2"><label>رقم الجوال<input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="05xxxxxxxx" value="${esc(t.phone)}"></label><label>الإيميل<input name="owner_email" type="email" dir="ltr" ${n ? 'required' : ''} autocomplete="off" value="${esc(t.owner_email)}"></label></div>
     <b>المصلحة</b>
     <div class="grid2"><label>اسم المصلحة<input name="name" required placeholder="مثلًا: دخان وأراجيل المشني" value="${esc(t.name)}"></label><label>نوع المصلحة<input name="business_type" list="btypes" required placeholder="اختار أو اكتب" value="${esc(t.business_type || '')}"><datalist id="btypes">${TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
-    <b>الاشتراك</b>
+    <b>البيع والسعر</b>
     <div class="grid2"><label>عدد الأجهزة المسموح<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label><span></span></div>
-    <div class="grid2"><label>مدة الاشتراك<select name="plan"><option ${t.plan === 'شهري' ? 'selected' : ''}>شهري</option><option ${t.plan === 'سنوي' ? 'selected' : ''}>سنوي</option></select></label><label>السعر (₪)<input name="price" type="number" step="0.01" min="0" value="${esc(t.price)}"></label></div>
-    <div class="grid2"><label>من تاريخ<input name="starts_at" type="date" value="${esc(t.starts_at)}"></label><label>لحد تاريخ<input name="ends_at" type="date" value="${esc(t.ends_at || in30)}"></label></div>
+    <div class="grid2"><label>طريقة البيع<select name="plan" id="tfPlan"><option value="شهري" ${t.plan === 'شهري' ? 'selected' : ''}>اشتراك شهري</option><option value="سنوي" ${t.plan === 'سنوي' ? 'selected' : ''}>اشتراك سنوي</option><option value="${LIFE}" ${t.plan === LIFE ? 'selected' : ''}>شراء كامل للنظام</option></select></label><label><span id="tfPriceL">السعر (₪)</span><input name="price" type="number" step="0.01" min="0" placeholder="بنحطه بعدين" value="${esc(t.price || '')}"></label></div>
+    <div class="grid2"><label>من تاريخ<input name="starts_at" type="date" value="${esc(t.starts_at)}"></label><label id="tfEnd">لحد تاريخ<input name="ends_at" type="date" value="${esc(t.plan === LIFE ? in30 : (t.ends_at || in30))}"></label></div>
+    <p class="muted" id="tfLife" style="margin:0">♾️ شراء كامل: بيدفع مرة وحدة والنظام بيضل إله وما بيخلص.</p>
     ${n ? `<fieldset class="card" style="background:var(--soft);border:0"><b>حساب الدخول</b><p class="muted" style="margin:4px 0 8px">بيفوت بالإيميل اللي فوق. إذا تركت كلمة السر فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
       <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label></fieldset>` : ''}
     <label>ملاحظات<textarea name="notes" rows="2">${esc(t.notes)}</textarea></label>
     <div class="row"><button class="btn">${n ? 'ضيف المشترك' : 'احفظ'}</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`, true);
+  const planUI = () => { const life = $('#tfPlan').value === LIFE; $('#tfEnd').style.display = life ? 'none' : ''; $('#tfLife').style.display = life ? '' : 'none'; $('#tfPriceL').textContent = life ? 'سعر الشراء، مرة وحدة (₪)' : $('#tfPlan').value === 'سنوي' ? 'السعر بالسنة (₪)' : 'السعر بالشهر (₪)'; };
+  $('#tfPlan').onchange = planUI; planUI();
   $('#tf').onsubmit = async e => {
     e.preventDefault(); const f = new FormData(e.target), btn = e.target.querySelector('.btn'); btn.disabled = true;
     const row = Object.fromEntries(['name', 'business_type', 'owner_name', 'phone', 'max_devices', 'plan', 'price', 'starts_at', 'ends_at', 'notes', 'owner_email'].map(k => [k, String(f.get(k) || '').trim()]));
