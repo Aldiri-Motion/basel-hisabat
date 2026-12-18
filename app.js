@@ -266,6 +266,7 @@ async function render() {
   await loadData();
   showTab();
   setTimeout(dailyAlertNotify, 1500);
+  startUpdateChecks();
 }
 async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases'].map(t => DB.all(t))); }
 const periodChips = () => `<div class="chips" style="margin-bottom:14px" id="perC">${PERIODS.map(([k, n]) => `<button class="chip ${S.period === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>`;
@@ -933,6 +934,74 @@ function backupNow() {
   ]);
 }
 
+/* ===== التحديثات =====
+   كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
+   التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
+   التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
+const APP_VER = '1.5.0';
+const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+let VERINFO = null, updTimer = null;
+async function fetchVer() {
+  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json(); return j && j.version ? j : null; } catch (e) { return null; }
+}
+const notesSince = (info, from, to) => (info.log || []).filter(l => verCmp(l.v, from) > 0 && verCmp(l.v, to) <= 0);
+const notesHtml = L => L.map(l => `<div class="vlog"><b>نسخة ${esc(l.v)}</b> <small class="muted">${esc(l.date || '')}</small><ul>${(l.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('');
+async function applyUpdate() {
+  if (S.ticket && S.ticket.length && !(await ask('في فاتورة مفتوحة لسا ما خلصت. إذا حدّثت هلق بتنمسح الفاتورة المفتوحة بس (المبيعات المحفوظة ما بتنلمس). بدك تكمّل؟', 'حدّث'))) return;
+  toast('عم نحدّث…');
+  try { await Promise.all(['./', 'index.html', 'app.js', 'data.js', 'config.js', 'sw.js'].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); } catch (e) {}
+  try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+  try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
+  location.reload();
+}
+function updBar(info) {
+  let b = document.getElementById('updBar');
+  const L = notesSince(info, APP_VER, info.version);
+  if (!b) { b = document.createElement('div'); b.id = 'updBar'; document.body.appendChild(b); }
+  b.innerHTML = `<div class="ub-in"><div class="ub-t"><b>🎉 في تحديث جديد لبيّاع (${esc(info.version)})</b><small>بياناتك كلها محفوظة وما رح يضيع إشي</small></div><button class="btn ghost sm" id="ubMore">شو الجديد؟</button><button class="btn sm" id="ubGo">حدّث هلق</button><button class="ub-x" id="ubX" aria-label="بعدين">×</button></div>`;
+  $('#ubGo').onclick = applyUpdate;
+  $('#ubX').onclick = () => b.remove();
+  $('#ubMore').onclick = () => { open(`<h2>شو الجديد بنسخة ${esc(info.version)}</h2>${notesHtml(L) || '<p class="muted">تحسينات عامة</p>'}<p class="muted">التحديث بس بيغيّر شكل وميزات التطبيق. الأصناف والمبيعات والديون والحسابات كلها بتضل زي ما هي.</p><div class="row"><button class="btn" id="ubGo2">حدّث هلق</button><button class="btn ghost" data-x>بعدين</button></div>`); $('#ubGo2').onclick = () => { close(); applyUpdate(); }; };
+}
+async function checkUpdate(manual) {
+  const info = await fetchVer(); if (!info) { if (manual) toast('ما قدرنا نشيّك هلق، جرّب كمان شوي'); return; }
+  VERINFO = info;
+  if (verCmp(info.version, APP_VER) > 0) {
+    updBar(info);
+    if (lsGet('bayya3_upd_notified') !== info.version) {
+      const L = notesSince(info, APP_VER, info.version), first = (L[0] && L[0].notes) || [];
+      if (await notify(`بيّاع: في تحديث جديد (${info.version})`, (first.slice(0, 3).map(n => '• ' + n).join('\n') || 'تحسينات جديدة') + '\nافتح بيّاع واكبس «حدّث هلق» — بياناتك محفوظة', 'update')) lsSet('bayya3_upd_notified', info.version);
+    }
+    if (manual) toast('في تحديث جديد ✓');
+    return;
+  }
+  // إحنا على آخر نسخة: إذا لسا متحدّث، منوريه شو اللي تغيّر مرة وحدة
+  const seen = lsGet('bayya3_seen_ver');
+  if (!seen) { lsSet('bayya3_seen_ver', APP_VER); }
+  else if (verCmp(APP_VER, seen) > 0) {
+    lsSet('bayya3_seen_ver', APP_VER);
+    const L = notesSince(info, seen, APP_VER);
+    if (L.length) open(`<h2>✅ تحدّث بيّاع لنسخة ${esc(APP_VER)}</h2><p class="muted">بياناتك كلها زي ما هي. هاد اللي انضاف:</p>${notesHtml(L)}<div class="row"><button class="btn" data-x>تمام</button></div>`);
+  }
+  if (manual) toast('عندك آخر نسخة ✓');
+}
+function startUpdateChecks() {
+  if (updTimer) return;
+  setTimeout(() => checkUpdate(false), 2500);
+  updTimer = setInterval(() => checkUpdate(false), 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
+}
+async function aboutCard() {
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
+  box.innerHTML = `<h2>ℹ️ عن بيّاع</h2><p>النسخة اللي عندك: <b>${esc(APP_VER)}</b></p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost" id="vChk">شيّك على تحديثات</button></div><div id="vLog" style="margin-top:10px"></div>`;
+  $('#panel').appendChild(box);
+  $('#vChk').onclick = () => checkUpdate(true);
+  const info = VERINFO || await fetchVer();
+  if (info && $('#vLog')) $('#vLog').innerHTML = '<h3 style="margin:6px 0">آخر التحديثات</h3>' + notesHtml((info.log || []).slice(0, 4));
+}
+
 /* ===== إشعارات الجوال ===== */
 const canNotify = () => 'Notification' in window && !window.SunmiPOS;
 function alertsList() {
@@ -1124,6 +1193,7 @@ function pSettings() {
   bk.innerHTML = '<h2>💾 نسخة احتياطية</h2><p class="muted">بينزّل كل بياناتك (الأصناف، الفواتير، الديون، المدخلات والمخرجات، المشتريات) بملف Excel واحد. احتفظ فيه على الكمبيوتر أو الدرايف.</p><button class="btn" id="bkBtn">⬇️ نزّل نسخة احتياطية</button>';
   $('#panel').appendChild(bk); $('#bkBtn').onclick = backupNow;
   notifyCard();
+  aboutCard();
   if (S.isVendor) devicesCard();
 }
 /* أجهزة الزباين: بتبين بس لحكاية */

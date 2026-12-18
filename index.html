@@ -49,6 +49,11 @@ label>input,label>select,label>textarea{margin-top:4px;color:var(--ink)}
 .cam-b svg{width:22px;height:22px}
 .camIn{display:flex;gap:8px}.camIn input{flex:1;min-width:0}
 @media (max-width:900px){.cam-b{width:44px;padding:0;justify-content:center}.cam-b span{display:none}}
+#updBar{position:fixed;inset:auto 0 0 0;z-index:80;padding:10px max(3vw,12px) calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:2px solid var(--c);box-shadow:0 -8px 24px rgba(0,0,0,.12)}
+#updBar .ub-in{display:flex;align-items:center;gap:8px;max-width:980px;margin:auto;flex-wrap:wrap}
+#updBar .ub-t{flex:1;min-width:180px;display:grid}#updBar .ub-t small{color:var(--mut)}
+#updBar .ub-x{border:0;background:none;font-size:22px;color:var(--mut);cursor:pointer;width:36px;height:36px}
+.vlog{margin:8px 0}.vlog ul{margin:4px 0 0;padding-inline-start:20px}.vlog li{margin:3px 0}
 </style>
 </head>
 <body>
