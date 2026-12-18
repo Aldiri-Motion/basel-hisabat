@@ -17,7 +17,8 @@ const money = n => r2(n).toLocaleString('en-US') + ' ' + (S.set.currency || '₪
 const img = p => (p.images && p.images[0]) || PH;
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = (/^05[96]/.test(d) ? '970' : '972') + d.slice(1); return d; };
 const waLink = (num, text) => 'https://wa.me/' + waNum(num) + '?text=' + encodeURIComponent(text);
-const fdate = s => { const d = new Date(s); return d.toLocaleDateString('ar-PS-u-nu-latn', { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString('ar-PS-u-nu-latn', { hour: '2-digit', minute: '2-digit' }); };
+const LOC = window.LANG === 'en' ? 'en-GB' : 'ar-PS-u-nu-latn';
+const fdate = s => { const d = new Date(s); return d.toLocaleDateString(LOC, { day: 'numeric', month: 'short' }) + ' ' + d.toLocaleTimeString(LOC, { hour: '2-digit', minute: '2-digit' }); };
 const dstr = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const dayOf = s => s.length === 10 ? s : dstr(new Date(s));
 const today = () => dstr(new Date());
@@ -243,9 +244,11 @@ async function render() {
       <label>كلمة السر${pwBox('p', 'current-password')}</label>
       <button class="btn">ادخل</button>
       <button type="button" class="linkb" id="fgt">نسيت كلمة السر؟</button>
+      <button type="button" class="linkb" id="lgL" data-notr>${window.LANG === 'en' ? '🌐 العربية' : '🌐 English'}</button>
       <a class="linkb" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">💬 تواصل معنا عالواتس</a></form>`;
     $('#lg').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { await DB.login(f.get('e'), f.get('p')); } catch (err) { return toast('الإيميل أو كلمة السر غلط'); } try { const u2 = await DB.user(); if (u2 && !u2.notAdmin && !u2.locked) await refresh(); render(); } catch (err) { toast('صار خطأ: ' + err.message); } };
     $('#fgt').onclick = () => forgotPw($('#lg').e.value.trim());
+    $('#lgL').onclick = () => window.setLang(window.LANG === 'en' ? 'ar' : 'en');
     return;
   }
   if (DB.isRecovery && DB.isRecovery()) return newPwForm();
@@ -1279,7 +1282,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.4';
+const APP_VER = '2.2.5';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1613,6 +1616,7 @@ function pSettings() {
     await refresh(); S.tab = 'products'; render(); toast('صار النظام فاضي، ضيف أصنافك');
   };
   subCard();
+  langCard();
   themeCard();
   notifyCard();
   aboutCard();
@@ -1632,6 +1636,12 @@ const themeIcon = () => isDark()
   : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
 applyMode();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getTheme() === 'auto') { applyMode(); if ($('#thB')) $('#thB').innerHTML = themeIcon(); } }); } catch (e) {}
+function langCard() {
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
+  box.innerHTML = `<h2 data-notr>🌐 اللغة · Language</h2><div class="stF" style="grid-template-columns:repeat(2,1fr)" data-notr>${[['ar', 'العربية'], ['en', 'English']].map(([k, n]) => `<button type="button" class="${(window.LANG || 'ar') === k ? 'on' : ''}" data-lg="${k}">${n}</button>`).join('')}</div>`;
+  box.onclick = e => { const b = e.target.closest('[data-lg]'); if (b && b.dataset.lg !== (window.LANG || 'ar')) window.setLang(b.dataset.lg); };
+  $('#panel').appendChild(box);
+}
 function themeCard() {
   const t = getTheme();
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
@@ -1644,7 +1654,7 @@ function themeCard() {
 function subCard() {
   const a = S.acct; if (!DB.LIVE || !a || !a.tenant) return;
   const life = a.plan === 'شراء كامل';
-  const fd = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('ar-PS-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  const fd = d => d ? new Date(d + 'T00:00:00').toLocaleDateString(LOC, { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
   const left = +a.days_left;
   const per = a.plan === 'سنوي' ? ' بالسنة' : a.plan === 'شهري' ? ' بالشهر' : '';
   const row = (k, v) => v ? `<div class="sum"><span class="muted">${k}</span><b>${v}</b></div>` : '';
