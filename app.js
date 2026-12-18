@@ -1277,7 +1277,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.2';
+const APP_VER = '2.2.3';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1595,13 +1595,12 @@ function pSettings() {
     <label>اسم صاحب الشغل أو الشركة<input name="business_name" required value="${esc(s.business_name)}"></label>
     <div class="grid2"><label>رقم واتساب صاحب المحل (بيوصله الجرد)<input name="whatsapp" inputmode="tel" value="${esc(s.whatsapp)}"></label><label>العملة<select name="currency">${['₪', '$', 'JD'].map(c => `<option ${s.currency === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label></div>
     <button class="btn">احفظ</button></form>
-    <div class="card" style="max-width:720px;margin-bottom:14px"><h2>المحلات</h2>
+    <div class="card" style="max-width:720px;margin-bottom:14px"><h2>اسم المحل</h2>
       ${S.shops.map(x => `<div class="row" style="margin-bottom:8px"><input value="${esc(x.name)}" data-shn="${esc(x.id)}" style="flex:1" aria-label="اسم المحل"></div>`).join('')}
-      <form class="row" id="nsf"><input name="n" placeholder="اسم محل جديد" required style="flex:1"><button class="btn ghost">+ ضيف محل</button></form></div>
+      </div>
     ${DB.LIVE ? '' : `<div class="card" style="max-width:720px"><h2>بدّك تبلش بأصنافك؟</h2><p class="muted">بيمسح كل الأمثلة (الأصناف والمبيعات والديون) وبيخلّي المحلين فاضيين عشان تضيف أصنافك الحقيقية.</p><button class="btn ghost" id="wipe">امسح الأمثلة وابدأ فاضي</button></div>`}`;
   $('#sf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { S.set = await DB.saveSettings(f); applyTheme(); render(); toast('انحفظت الإعدادات'); } catch (err) { toast(err.message); } };
   $('#panel').onchange = async e => { const n = e.target.closest('[data-shn]'); if (n && n.value.trim()) { await DB.put('shops', n.dataset.shn, { name: n.value.trim() }); await refresh(); render(); toast('انحفظ اسم المحل'); } };
-  $('#nsf').onsubmit = async e => { e.preventDefault(); await DB.add('shops', { name: new FormData(e.target).get('n').trim(), sort: S.shops.length + 1 }); await refresh(); render(); toast('انضاف المحل'); };
   if ($('#wipe')) $('#wipe').onclick = async () => {
     if (!await ask('أكيد؟ كل الأمثلة رح تنمسح', 'امسح')) return;
     for (const t of ['ledger', 'orders', 'purchases', 'entries', 'customers', 'products', 'categories']) for (const r of await DB.all(t)) await DB.del(t, r.id);
