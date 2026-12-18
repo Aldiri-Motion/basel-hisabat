@@ -504,9 +504,10 @@ function salesPos() {
 /* ===== قراءة الباركود بكاميرا الجوال =====
    بنستعمل BarcodeDetector إذا الجهاز بيدعمه، وإلا بنحمّل مكتبة ZXing (ببلاش) */
 const hasCamera = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
-let camStream = null, camLoop = null, camReader = null;
+let camStream = null, camLoop = null, camReader = null, camTimer = null;
 function stopCam() {
   if (camLoop) cancelAnimationFrame(camLoop); camLoop = null;
+  if (camTimer) clearInterval(camTimer); camTimer = null;
   if (camReader) { try { camReader.reset(); } catch (e) {} camReader = null; }
   if (camStream) camStream.getTracks().forEach(t => t.stop()); camStream = null;
   const o = document.getElementById('camOv'); if (o) o.remove();
@@ -525,7 +526,7 @@ async function camScan(onCode, once = true) {
   if (!hasCamera()) return toast('هاد الجهاز ما فيه كاميرا أو المتصفح ما بيسمح');
   stopCam();
   const ov = document.createElement('div'); ov.id = 'camOv';
-  ov.innerHTML = `<div class="camBox"><div class="camTop"><b>وجّه الكاميرا عالباركود</b><button type="button" class="btn ghost sm" id="camX">سكّر</button></div><div class="camV"><video id="camVid" playsinline muted autoplay></video><div class="camLine"></div></div><div class="camMsg" id="camMsg">${once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة'}</div><form class="camIn" id="camF"><input id="camIn" inputmode="numeric" autocomplete="off" placeholder="أو اكتب رقم الباركود بإيدك"><button class="btn sm">تم</button></form></div>`;
+  ov.innerHTML = `<div class="camBox"><div class="camTop"><b>وجّه الكاميرا عالباركود</b><button type="button" class="btn ghost sm" id="camX">سكّر</button></div><div class="camV"><video id="camVid" playsinline muted autoplay></video><div class="camLine"></div></div><div class="camProg"><i id="camBar"></i></div><div class="camMsg" id="camMsg">${once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة'}</div><form class="camIn" id="camF"><input id="camIn" inputmode="numeric" autocomplete="off" placeholder="أو اكتب رقم الباركود بإيدك"><button class="btn sm">تم</button></form></div>`;
   document.body.appendChild(ov);
   $('#camX').onclick = stopCam; ov.onclick = e => { if (e.target === ov) stopCam(); };
   let last = '', lastT = 0;
@@ -535,6 +536,31 @@ async function camScan(onCode, once = true) {
     if (once) { stopCam(); onCode(code); } else { const m = $('#camMsg'); if (m) m.textContent = '✓ ' + code; onCode(code); }
   };
   $('#camF').onsubmit = e => { e.preventDefault(); const c = $('#camIn').value.trim(); if (c) { $('#camIn').value = ''; last = ''; got(c); } };
+  /* الكاميرا بتقرأ عشرات المرات بالثانية وأحيانًا بتغلط برقم: منحلّل ٥ ثواني ومنختار الرقم اللي تكرر أكتر،
+     ومنرفض أي باركود رقمه التحققي (آخر رقم) غلط */
+  const ANALYZE = 5000, msgDef = once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة';
+  let win = null, seenT = 0;
+  const eanOk = c => { const d = c.split('').map(Number), chk = d.pop(); let t = 0; d.reverse().forEach((x, i) => { t += x * (i % 2 ? 1 : 3); }); return (10 - t % 10) % 10 === chk; };
+  const valid = c => /^\d+$/.test(c) && [8, 12, 13].includes(c.length) ? eanOk(c) : c.length >= 4;
+  const setMsg = (t, bad) => { const m = $('#camMsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--bad)' : ''; } };
+  const setBar = p => { const b = $('#camBar'); if (b) b.style.width = Math.round(Math.min(1, p) * 100) + '%'; };
+  const seen = raw => {
+    const code = String(raw || '').trim(); if (!code || !valid(code)) return;
+    const now = Date.now(); if (code === last && now - lastT < 2500) return; // نفس الصنف لسا قدام الكاميرا
+    if (!win) win = { start: now, counts: new Map() };
+    win.counts.set(code, (win.counts.get(code) || 0) + 1); seenT = now;
+  };
+  camTimer = setInterval(() => {
+    if (!win) return;
+    const now = Date.now();
+    if (now - seenT > 1500) { win = null; setBar(0); setMsg('الباركود ابتعد — رجّعه قدام الكاميرا وثبّت الجوال', true); return; }
+    const p = (now - win.start) / ANALYZE; setBar(p);
+    if (p < 1) { setMsg(`عم يحلّل الباركود… ثبّت الجوال (${Math.ceil((ANALYZE - (now - win.start)) / 1000)})`); return; }
+    let best = '', n = 0, tot = 0; win.counts.forEach((c, k) => { tot += c; if (c > n) { n = c; best = k; } });
+    win = null; setBar(0);
+    if (n >= 3 && n / tot >= 0.7) { setMsg(msgDef); got(best); }
+    else setMsg('ما كان واضح كفاية — قرّب الباركود شوي وثبّته وجرّب كمان مرة', true);
+  }, 100);
   const v = $('#camVid');
   try {
     if ('BarcodeDetector' in window) {
@@ -542,15 +568,15 @@ async function camScan(onCode, once = true) {
       camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } } });
       if (!document.getElementById('camOv')) return stopCam();
       v.srcObject = camStream; await v.play();
-      const tick = async () => { if (!camStream) return; try { const r = await det.detect(v); if (r[0]) got(r[0].rawValue); } catch (e) {} if (camStream) camLoop = requestAnimationFrame(tick); };
+      const tick = async () => { if (!camStream) return; try { const r = await det.detect(v); if (r[0]) seen(r[0].rawValue); } catch (e) {} if (camStream) camLoop = requestAnimationFrame(tick); };
       tick();
     } else {
       $('#camMsg').textContent = 'لحظة، عم نجهّز القارئ…';
       const Z = await zxingLib(); if (!document.getElementById('camOv')) return;
       camReader = new Z.BrowserMultiFormatReader();
-      await camReader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, res => { if (res) got(res.getText()); });
+      await camReader.decodeFromConstraints({ video: { facingMode: 'environment' } }, v, res => { if (res) seen(res.getText()); });
       camStream = v.srcObject;
-      $('#camMsg').textContent = once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة';
+      setMsg(msgDef);
     }
   } catch (e) {
     // الكاميرا ما فتحت: منخلّي الشباك مفتوح عشان يقدر يكتب الرقم بإيده
@@ -942,7 +968,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '1.6.0';
+const APP_VER = '1.6.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
