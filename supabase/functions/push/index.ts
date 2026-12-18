@@ -22,9 +22,12 @@ async function vapid() {
 }
 
 type Msg = { title: string; body: string; tag: string; url?: string };
-async function send(msg: Msg, only?: string) {
+async function send(msg: Msg, only?: string, skipDevice?: string, logged?: boolean) {
+  // كل إشعار عام بيتسجّل عشان تطبيق الأندرويد يسحبه لحاله بالخلفية
+  if (!only && !logged) await sb.from("push_log").insert({ title: msg.title, body: msg.body, tag: msg.tag, pushed: true });
   await vapid();
   let q = sb.from("push_subs").select("endpoint, sub"); if (only) q = q.eq("endpoint", only);
+  if (skipDevice) q = q.neq("device", skipDevice); // اللي عمل العملية ما بيوصله إشعار عن حاله
   const { data } = await q; const subs = data || [];
   const res = await Promise.allSettled(subs.map(s => webpush.sendNotification(s.sub, JSON.stringify({ url: SITE, ...msg }), { TTL: 86400, urgency: "high" })));
   const dead: string[] = [];
@@ -39,8 +42,27 @@ const list = (a: string[], n = 4) => a.slice(0, n).join("، ") + (a.length > n ?
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hebron" }).format(new Date());
 const hour = () => +new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Hebron", hour: "2-digit", hour12: false }).format(new Date());
 
+// العمليات (بيع، إلغاء، تحصيل…) اللي سجّلتها قاعدة البيانات
+async function ops() {
+  const { data: pend } = await sb.from("push_log").select("id, tag, txid").eq("pushed", false).order("id").limit(200);
+  if (!pend || !pend.length) return 0;
+  // تعديل العدد اللي صار جوا بيع/إلغاء/مشتريات ما منبعته لحاله
+  const big = new Set(pend.filter(r => r.tag !== "stock").map(r => r.txid));
+  const drop = pend.filter(r => r.tag === "stock" && big.has(r.txid)).map(r => r.id);
+  if (drop.length) await sb.from("push_log").delete().in("id", drop);
+  const ids = pend.filter(r => !drop.includes(r.id)).map(r => r.id);
+  if (!ids.length) return 0;
+  const { data: mine } = await sb.from("push_log").update({ pushed: true }).in("id", ids).eq("pushed", false).select("id, title, body, tag, device").order("id");
+  const L = mine || [];
+  if (L.length > 6) { // كتير مرة وحدة: ملخص واحد
+    await send({ title: `بيّاع: ${L.length} عمليات جديدة`, body: L.slice(0, 5).map(r => r.title).join("\n"), tag: "ops" }, undefined, undefined, true);
+  } else for (const r of L) await send({ title: r.title, body: r.body, tag: "op" + r.id }, undefined, r.device || undefined, true);
+  return L.length;
+}
+
 async function tick() {
   const out: Record<string, unknown> = {};
+  out.ops = await ops();
   // ١) تحديث جديد
   try {
     const r = await fetch(SITE + "version.json?t=" + Date.now()); const info = await r.json();
@@ -101,6 +123,19 @@ Deno.serve(async req => {
     let b: any = {}; if (req.method === "POST") { try { b = await req.json(); } catch (_) { b = {}; } }
     const op = b.op || u.searchParams.get("op") || "tick";
     if (op === "key") return J({ key: (await vapid()).publicKey });
+    if (op === "feed") { // تطبيق الأندرويد: بيعطي رقم الجهاز وآخر إشعار وصله
+      const dv = String(b.device || u.searchParams.get("device") || req.headers.get("x-device-id") || "");
+      if (dv.length < 8) return J({ error: "device" }, 400);
+      const { data: ds } = await sb.from("devices").select("user_id, approved").eq("device_id", dv);
+      let ok = (ds || []).some(d => d.approved);
+      if (!ok && ds && ds.length) { const { data: vs } = await sb.from("vendors").select("user_id").in("user_id", ds.map(d => d.user_id)); ok = !!(vs && vs.length); }
+      if (!ok) return J({ error: "not approved" }, 403);
+      const since = +(b.since ?? u.searchParams.get("since") ?? 0);
+      if (!since) { const { data: l } = await sb.from("push_log").select("id").order("id", { ascending: false }).limit(1); return J({ last: l && l[0] ? l[0].id : 0, items: [] }); }
+      const { data: it } = await sb.from("push_log").select("id, title, body, tag").gt("id", since).eq("pushed", true).neq("device", dv).gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id").limit(10);
+      const items = it || [];
+      return J({ last: items.length ? items[items.length - 1].id : since, items });
+    }
     if (op === "test") {
       if (!b.endpoint) return J({ error: "endpoint" }, 400);
       return J(await send({ title: "بيّاع 🔔 إشعار تجربة", body: "الإشعارات شغّالة ✓ رح توصلك حتى لو بيّاع مسكّر", tag: "test" }, b.endpoint));

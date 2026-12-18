@@ -9,6 +9,7 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.util.Base64;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -86,7 +87,7 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (!hasCamera()) askCamera();
+        askPerms();
         bindPrinter();
         web.loadUrl(HOME);
     }
@@ -97,6 +98,14 @@ public class MainActivity extends Activity {
 
     private void askCamera() {
         if (Build.VERSION.SDK_INT >= 23) requestPermissions(new String[]{Manifest.permission.CAMERA}, 7);
+    }
+
+    /** أول ما يفتح: الكاميرا (للباركود) والإشعارات (أندرويد 13 وفوق) بطلب واحد */
+    private void askPerms() {
+        java.util.ArrayList<String> L = new java.util.ArrayList<>();
+        if (!hasCamera()) L.add(Manifest.permission.CAMERA);
+        if (!NotifyWorker.allowed(this) && Build.VERSION.SDK_INT >= 33) L.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (!L.isEmpty() && Build.VERSION.SDK_INT >= 23) requestPermissions(L.toArray(new String[0]), 7);
     }
 
     private void bindPrinter() {
@@ -112,6 +121,42 @@ public class MainActivity extends Activity {
     private class Bridge {
         @JavascriptInterface
         public boolean isReady() { return printer != null; }
+
+        /** النظام بيعطينا رقم الجهاز (المفعّل) عشان نسحب الإشعارات بالخلفية */
+        @JavascriptInterface
+        public void setDevice(String id) {
+            if (id == null || id.length() < 8) return;
+            NotifyWorker.prefs(MainActivity.this).edit().putString("device", id).apply();
+            NotifyWorker.schedule(MainActivity.this);
+            NotifyWorker.now(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean notifyAllowed() { return NotifyWorker.allowed(MainActivity.this); }
+
+        @JavascriptInterface
+        public void askNotify() {
+            runOnUiThread(() -> {
+                if (Build.VERSION.SDK_INT >= 33 && !NotifyWorker.allowed(MainActivity.this)) {
+                    if (shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) || !NotifyWorker.prefs(MainActivity.this).getBoolean("asked", false)) {
+                        NotifyWorker.prefs(MainActivity.this).edit().putBoolean("asked", true).apply();
+                        requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 8);
+                        return;
+                    }
+                }
+                try { // مسكّرها من قبل: منفتحله إعدادات إشعارات بيّاع
+                    Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                    startActivity(i);
+                } catch (Exception ignored) { }
+            });
+        }
+
+        @JavascriptInterface
+        public boolean testNotify() {
+            if (!NotifyWorker.allowed(MainActivity.this)) return false;
+            NotifyWorker.show(MainActivity.this, "بيّاع 🔔 إشعار تجربة", "الإشعارات شغّالة ✓ رح توصلك حتى لو بيّاع مسكّر", 7);
+            return true;
+        }
 
         @JavascriptInterface
         public boolean printImage(String base64) {
