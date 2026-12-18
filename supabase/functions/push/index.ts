@@ -108,7 +108,7 @@ async function tick() {
     else if (cmp(info.version, last) > 0) {
       const notes = (info.log || []).filter((l: any) => cmp(l.v, last) > 0).flatMap((l: any) => l.notes || []);
       await setS("last_ver", info.version);
-      const m = { title: `بيّاع: نزل تحديث جديد (${info.version})`, body: notes.slice(0, 3).map((n: string) => "• " + n).join("\n") + "\nافتح بيّاع واكبس «حدّث هلق» — بياناتك محفوظة", tag: "update" };
+      const m = { title: `بيّاع: نزل تحديث جديد (${info.version})`, body: notes.slice(0, 3).map((n: string) => "• " + n).join("\n") + "\nافتح بيّاع واكبس «تحديث الآن» — بياناتك محفوظة", tag: "update" };
       for (const t of T) await send(m, { tenant: t.id }, w);
     }
   } catch (_) { /* منكمّل */ }
