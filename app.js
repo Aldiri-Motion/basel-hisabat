@@ -263,6 +263,7 @@ async function render() {
     return;
   }
   S.isVendor = !!(u && u.vendor);
+  S.acct = (u && u.acct) || null; S.email = (u && u.email) || '';
   S.companyOnly = !!(u && u.company);
   if (S.companyOnly) S.tab = 'company';
   else if (S.tab === 'company' && !S.isVendor) S.tab = 'home';
@@ -273,7 +274,7 @@ async function render() {
       ${navList().map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
-      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
+      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div><button class="th-b" id="thB" aria-label="ليلي أو نهاري" title="ليلي / نهاري">${themeIcon()}</button>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
       <div id="netBar" class="netbar hide"></div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
       ${S.shops.length > 1 && !S.companyOnly && S.tab !== 'company' ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
@@ -285,6 +286,7 @@ async function render() {
   const drawer = on => { side.classList.toggle('open', on); sbg.classList.toggle('open', on); document.body.style.overflow = on ? 'hidden' : ''; };
   side.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { drawer(false); go(b.dataset.t); } });
   $('#menuB').onclick = () => drawer(true); sbg.onclick = () => drawer(false);
+  $('#thB').onclick = () => { setTheme(isDark() ? 'light' : 'dark'); $('#thB').innerHTML = themeIcon(); if (S.tab === 'settings') pSettings(); };
   if ($('#camB')) $('#camB').onclick = () => camScan(onScan); // من أي مكان: صنف معروف بيطلع كرته، جديد بيفتح فورم الإضافة والباركود معبّى
   if ($('#out')) $('#out').onclick = async () => { await DB.logout(); render(); };
   if ($('#rst')) $('#rst').onclick = async () => { if (await ask('بدك ترجّع الأمثلة من الأول؟ كل إشي ضفته رح ينمسح')) { DB.resetDemo(); S.ticket = []; S.shop = null; await refresh(); render(); } };
@@ -1277,7 +1279,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.3';
+const APP_VER = '2.2.4';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1386,7 +1388,18 @@ function alertsList() {
   if (exp.length) L.push(`📅 ${exp.length} صنف تاريخه قرّب ينتهي`);
   return L;
 }
+const NOFF_K = 'bayya3_notify_off';
+const notifOff = () => { try { return localStorage.getItem(NOFF_K) === '1'; } catch (e) { return false; } };
+async function setNotifOff(off) {
+  try { if (off) localStorage.setItem(NOFF_K, '1'); else localStorage.removeItem(NOFF_K); } catch (e) {}
+  if (off) {
+    if (appNotify()) { try { window.SunmiPOS.setDevice(''); } catch (e) {} }
+    try { const reg = 'serviceWorker' in navigator && await navigator.serviceWorker.getRegistration(); const sub = reg && reg.pushManager && await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe(); } catch (e) {}
+    PUSH_ON = false;
+  } else { appRegister(); if (canPush() && Notification.permission === 'granted') { try { await pushSubscribe(); } catch (e) {} } }
+}
 async function notify(title, body, tag) {
+  if (notifOff()) return false;
   if (!canNotify() || Notification.permission !== 'granted') return false;
   const opt = { body, tag: tag || 'bayya3', icon: 'icon-192.png', badge: 'icon-192.png', dir: 'rtl', lang: 'ar', renotify: true };
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification(title, opt); return true; } } catch (e) {}
@@ -1413,10 +1426,10 @@ async function pushSubscribe() {
 }
 /* تطبيق الأندرويد (bayya3.apk): الإشعارات بتطلع باسم بيّاع من التطبيق نفسه، مش من Chrome */
 const appNotify = () => !!(window.SunmiPOS && typeof window.SunmiPOS.setDevice === 'function');
-function appRegister() { if (!appNotify() || !DB.LIVE) return; try { const d = localStorage.getItem('bayya3_device'); if (d) window.SunmiPOS.setDevice(d); } catch (e) {} }
+function appRegister() { if (!appNotify() || !DB.LIVE || notifOff()) return; try { const d = localStorage.getItem('bayya3_device'); if (d) window.SunmiPOS.setDevice(d); } catch (e) {} }
 async function pushRefresh() { // كل ما يفتح: إذا كان مفعّل منتأكد إنه لسا مسجّل عالسيرفر
   appRegister();
-  if (!canPush() || Notification.permission !== 'granted') return;
+  if (notifOff() || !canPush() || Notification.permission !== 'granted') return;
   try { await pushSubscribe(); } catch (e) {}
 }
 function notifyCard() {
@@ -1425,10 +1438,11 @@ function notifyCard() {
   if (appNotify()) { // جوا تطبيق بيّاع
     const ok = window.SunmiPOS.notifyAllowed();
     box.innerHTML = `<h2>🔔 الإشعارات</h2><p class="muted">بيوصلك إشعار من تطبيق <b>بيّاع</b> حتى لو مسكّر، على ${WHAT}</p><p class="muted">التطبيق بيشيّك كل ربع ساعة تقريبًا. العمليات اللي بتعملها إنت من هاد الجهاز ما بيوصلك عنها إشعار.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${ok ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span><button class="btn ghost" id="nTest">ابعتلي إشعار تجربة</button>' : '<button class="btn" id="nAsk">اسمح بالإشعارات</button>'}</div>`;
+      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${!ok ? '<button class="btn" id="nAsk">اسمح بالإشعارات</button>' : notifOff() ? '<span class="badge" style="background:#eee;color:#555">موقّفة</span><button class="btn" id="nRes">🔔 شغّل الإشعارات</button>' : '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span><button class="btn ghost" id="nStop">🔕 وقّف الإشعارات</button>'}</div>`;
     $('#panel').appendChild(box); appRegister();
-    if ($('#nAsk')) $('#nAsk').onclick = () => { window.SunmiPOS.askNotify(); setTimeout(() => { if (S.tab === 'settings') pSettings(); }, 4000); };
-    if ($('#nTest')) $('#nTest').onclick = () => toast(window.SunmiPOS.testNotify() ? 'بعتنالك إشعار ✓' : 'الإشعارات مسكّرة لبيّاع');
+    if ($('#nAsk')) $('#nAsk').onclick = () => { setNotifOff(false); window.SunmiPOS.askNotify(); setTimeout(() => { if (S.tab === 'settings') pSettings(); }, 4000); };
+    if ($('#nStop')) $('#nStop').onclick = async () => { await setNotifOff(true); toast('وقّفنا الإشعارات على هاد الجهاز'); pSettings(); };
+    if ($('#nRes')) $('#nRes').onclick = async () => { await setNotifOff(false); toast('تمام ✓ الإشعارات رجعت'); pSettings(); };
     return;
   }
   if (window.SunmiPOS) { // نسخة قديمة من التطبيق
@@ -1441,26 +1455,18 @@ function notifyCard() {
     <p class="muted">${push ? 'بيوصلك إشعار على هاد الجهاز <b>حتى لو بيّاع مسكّر</b>، على ' + WHAT + ' <br>عشان يطلع باسم بيّاع مش Chrome، ثبّت تطبيق بيّاع على الجوال: <b>is.gd/bayya3</b>' : 'بيّاع بيبعتلك إشعار أول ما تفتحه إذا في بضاعة خلصت أو قرّبت تخلص أو في تحديث جديد.'}</p>
     ${iosHint}
     ${st === 'na' ? '<p class="muted">الإشعارات مش مدعومة على هاد الجهاز أو المتصفح. جرّب من Chrome.</p>' : st === 'denied' ? '<p style="color:var(--bad)">الإشعارات مسكّرة لبيّاع. افتحها من إعدادات المتصفح أو الجوال (الإشعارات ← بيّاع ← اسمح) وارجع لهون.</p>' : ''}
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${st === 'default' ? '<button class="btn" id="nOn">فعّل الإشعارات</button>' : ''}<span id="nSt">${st === 'granted' ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span>' : ''}</span>${st !== 'na' && st !== 'denied' ? '<button class="btn ghost" id="nTest">ابعتلي إشعار تجربة</button>' : ''}</div>`;
+    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${st === 'default' || (st === 'granted' && notifOff()) ? (st === 'granted' ? '<span class="badge" style="background:#eee;color:#555">موقّفة</span>' : '') + '<button class="btn" id="nOn">🔔 شغّل الإشعارات</button>' : ''}<span id="nSt">${st === 'granted' && !notifOff() ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span>' : ''}</span>${st === 'granted' && !notifOff() ? '<button class="btn ghost" id="nStop">🔕 وقّف الإشعارات</button>' : ''}</div>`;
   $('#panel').appendChild(box);
   const mark = () => { if ($('#nSt')) $('#nSt').innerHTML = `<span class="badge" style="background:#d9f3e6;color:#13623f">${PUSH_ON ? 'مفعّلة ✓ حتى لو بيّاع مسكّر' : 'مفعّلة ✓'}</span>`; };
   const enable = async () => {
+    try { localStorage.removeItem(NOFF_K); } catch (e) {}
     if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { toast('ما سمحت بالإشعارات'); pSettings(); return false; } }
     if (canPush()) { try { await pushSubscribe(); } catch (e) { toast('الإشعار بيوصل وإنت فاتح بيّاع بس — ما قدرنا نسجّل الجهاز هلق'); } }
     mark(); return true;
   };
-  if (st === 'granted' && push) pushRefresh().then(mark);
-  const test = async () => {
-    if (!(await enable())) return;
-    if (PUSH_ON) {
-      try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); const r = await DB.pushTest(sub.endpoint); toast(r && r.sent ? 'بعتنا إشعار من السيرفر ✓ سكّر بيّاع وجرّب كمان مرة' : 'ما وصل، جرّب كمان شوي'); return; } catch (e) {}
-    }
-    const L = alertsList();
-    const ok = await notify('بيّاع 🔔 إشعار تجربة', L.length ? L.join('\n') : 'الإشعارات شغّالة ✓ وكل البضاعة تمام', 'test');
-    toast(ok ? 'بعتنالك إشعار ✓' : 'ما زبط الإشعار على هاد الجهاز');
-  };
+  if (st === 'granted' && push && !notifOff()) pushRefresh().then(mark);
+  if ($('#nStop')) $('#nStop').onclick = async () => { await setNotifOff(true); toast('وقّفنا الإشعارات على هاد الجهاز'); pSettings(); };
   if ($('#nOn')) $('#nOn').onclick = async () => { if (await enable()) { toast('تمام ✓ الإشعارات شغّالة'); pSettings(); } };
-  if ($('#nTest')) $('#nTest').onclick = test;
 }
 
 /* زيادة البضاعة أو تعديل عددها */
@@ -1606,8 +1612,60 @@ function pSettings() {
     for (const t of ['ledger', 'orders', 'purchases', 'entries', 'customers', 'products', 'categories']) for (const r of await DB.all(t)) await DB.del(t, r.id);
     await refresh(); S.tab = 'products'; render(); toast('صار النظام فاضي، ضيف أصنافك');
   };
+  subCard();
+  themeCard();
   notifyCard();
   aboutCard();
+}
+/* ===== ليلي ونهاري ===== */
+const THEME_K = 'bayya3_theme';
+const getTheme = () => { try { const t = localStorage.getItem(THEME_K); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } };
+const isDark = () => { const t = getTheme(); return t === 'dark' || (t === 'auto' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); };
+function applyMode() {
+  const t = getTheme(), r = document.documentElement;
+  if (t === 'auto') delete r.dataset.theme; else r.dataset.theme = t;
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = isDark() ? '#161314' : '#981c24';
+}
+function setTheme(t) { try { if (t === 'auto') localStorage.removeItem(THEME_K); else localStorage.setItem(THEME_K, t); } catch (e) {} applyMode(); }
+const themeIcon = () => isDark()
+  ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
+  : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
+applyMode();
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getTheme() === 'auto') { applyMode(); if ($('#thB')) $('#thB').innerHTML = themeIcon(); } }); } catch (e) {}
+function themeCard() {
+  const t = getTheme();
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
+  box.innerHTML = `<h2>🌓 المظهر</h2><div class="stF" style="grid-template-columns:repeat(3,1fr)">${[['light', '☀️ نهاري'], ['dark', '🌙 ليلي'], ['auto', '📱 حسب الجوال']].map(([k, n]) => `<button type="button" class="${t === k ? 'on' : ''}" data-th="${k}">${n}</button>`).join('')}</div>`;
+  box.onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; setTheme(b.dataset.th); if ($('#thB')) $('#thB').innerHTML = themeIcon(); pSettings(); };
+  $('#panel').appendChild(box);
+}
+
+/* تفاصيل المشترك واشتراكه */
+function subCard() {
+  const a = S.acct; if (!DB.LIVE || !a || !a.tenant) return;
+  const life = a.plan === 'شراء كامل';
+  const fd = d => d ? new Date(d + 'T00:00:00').toLocaleDateString('ar-PS-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }) : '—';
+  const left = +a.days_left;
+  const per = a.plan === 'سنوي' ? ' بالسنة' : a.plan === 'شهري' ? ' بالشهر' : '';
+  const row = (k, v) => v ? `<div class="sum"><span class="muted">${k}</span><b>${v}</b></div>` : '';
+  const st = a.status === 'paused' ? '<span class="badge" style="background:#fde2e0;color:#9b1c13">موقوف</span>'
+    : life ? '<span class="badge" style="background:#d9f3e6;color:#13623f">النظام إلك ✓</span>'
+    : `<span class="badge" style="background:${left <= 7 ? '#fde7c8;color:#8a4b00' : '#d9f3e6;color:#13623f'}">فعّال · ضايل ${left} ${left === 1 ? 'يوم' : left === 2 ? 'يومين' : left <= 10 ? 'أيام' : 'يوم'}</span>`;
+  const msg = encodeURIComponent('مرحبا، بخصوص اشتراكي ببيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (S.email || ''));
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🧾 اشتراكك</h2>${st}</div>
+    <div style="margin-top:10px">
+      ${row('المصلحة', esc(a.name) + (a.business_type ? ' <small class="muted">· ' + esc(a.business_type) + '</small>' : ''))}
+      ${row('صاحب المصلحة', esc(a.owner_name || ''))}
+      ${row('الجوال', a.phone ? '<bdi dir="ltr">' + esc(a.phone) + '</bdi>' : '')}
+      ${row('إيميل الدخول', S.email ? '<bdi dir="ltr">' + esc(S.email) + '</bdi>' : '')}
+      ${row('نظام الاشتراك', life ? 'شراء كامل للنظام' : 'اشتراك ' + esc(a.plan || ''))}
+      ${row('السعر', +a.price > 0 ? esc(money(a.price)) + per : '')}
+      ${row('من تاريخ', '<bdi>' + fd(a.starts_at) + '</bdi>')}
+      ${row(life ? 'المدة' : 'بيخلص', life ? 'ما بيخلص' : '<bdi>' + fd(a.ends_at) + '</bdi>')}
+    </div>
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${life ? '' : `<a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('مرحبا، بدي أجدّد اشتراك بيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (S.email || ''))}" target="_blank" rel="noopener" style="text-decoration:none">جدّد الاشتراك</a>`}<a class="btn ghost" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">💬 بدّك تغيّر إشي؟ احكي معنا</a></div>`;
+  $('#panel').prepend(box);
 }
 /* أجهزة الزباين: بتبين بس لحكاية */
 async function devicesCard() {
