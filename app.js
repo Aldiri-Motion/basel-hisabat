@@ -227,7 +227,7 @@ async function render() {
     root.innerHTML = `<div class="card login" style="text-align:center"><div class="lbrand" style="justify-content:center">${logoImg('lmark')}<div style="text-align:start"><div class="lname">${APP}</div><div class="muted" style="font-size:14px">حسابات وبضاعة المحل</div></div></div>
       <div style="font-size:44px;line-height:1">🔒</div>
       <h1 style="font-size:22px;margin:4px 0">هاد الجهاز لسا مش مفعّل</h1>
-      <p class="muted" style="margin:0">عشان حماية حساباتك، بيّاع بيفتح بس على الأجهزة اللي فعّلناها إلك. ابعت هاد الكود لحكاية وبنفعّله خلال دقايق:</p>
+      <p class="muted" style="margin:0">اشتراكك بيفتح على جهاز واحد بس. إذا بدّك تشتغل من هاد الجهاز، ابعت الكود لحكاية وبنفعّله خلال دقايق (والجهاز القديم بيتسكّر لحاله):</p>
       <div dir="ltr" style="font:800 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;background:var(--soft);border:2px dashed var(--line);border-radius:16px;padding:14px">${esc(u.code || '------')}</div>
       <a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">ابعت الكود عالواتس</a>
       <button class="btn ghost" id="lkRe">فعّلوه؟ اضغط هون</button>
@@ -1277,7 +1277,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.0';
+const APP_VER = '2.2.1';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1609,7 +1609,6 @@ function pSettings() {
   };
   notifyCard();
   aboutCard();
-  if (S.isVendor) devicesCard();
 }
 /* أجهزة الزباين: بتبين بس لحكاية */
 async function devicesCard() {
@@ -1704,7 +1703,7 @@ async function pCompany() {
   };
 }
 function tenantForm(t) {
-  const n = !t; t = t || { name: '', business_type: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 2, notes: '' };
+  const n = !t; t = t || { name: '', business_type: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 1, notes: '' };
   const TYPES = ['سوبرماركت', 'دخان وأراجيل', 'ملابس', 'أحذية', 'قطع سيارات', 'إكسسوارات', 'أدوات منزلية', 'خضار وفواكه', 'ملحمة', 'مخبز وحلويات', 'مطعم', 'صيدلية', 'مكتبة وقرطاسية', 'جوالات', 'مواد بناء'];
   const in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   open(`<h2>${n ? 'مشترك جديد' : 'تعديل: ' + esc(t.name)}</h2><form id="tf" class="grid1">
@@ -1714,7 +1713,7 @@ function tenantForm(t) {
     <b>المصلحة</b>
     <div class="grid2"><label>اسم المصلحة<input name="name" required placeholder="مثلًا: دخان وأراجيل المشني" value="${esc(t.name)}"></label><label>نوع المصلحة<input name="business_type" list="btypes" required placeholder="اختار أو اكتب" value="${esc(t.business_type || '')}"><datalist id="btypes">${TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
     <b>البيع والسعر</b>
-    <div class="grid2"><label>عدد الأجهزة المسموح<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label><span></span></div>
+    <div class="grid2"><label>عدد الأجهزة (الأساس جهاز واحد)<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label><span></span></div>
     <div class="grid2"><label>طريقة البيع<select name="plan" id="tfPlan"><option value="شهري" ${t.plan === 'شهري' ? 'selected' : ''}>اشتراك شهري</option><option value="سنوي" ${t.plan === 'سنوي' ? 'selected' : ''}>اشتراك سنوي</option><option value="${LIFE}" ${t.plan === LIFE ? 'selected' : ''}>شراء كامل للنظام</option></select></label><label><span id="tfPriceL">السعر (₪)</span><input name="price" type="number" step="0.01" min="0" placeholder="بنحطه بعدين" value="${esc(t.price || '')}"></label></div>
     <div class="grid2"><label>من تاريخ<input name="starts_at" type="date" value="${esc(t.starts_at)}"></label><label id="tfEnd">لحد تاريخ<input name="ends_at" type="date" value="${esc(t.plan === LIFE ? in30 : (t.ends_at || in30))}"></label></div>
     <p class="muted" id="tfLife" style="margin:0">♾️ شراء كامل: بيدفع مرة وحدة والنظام بيضل إله وما بيخلص.</p>
@@ -1768,12 +1767,17 @@ function accForm(t) {
 }
 function devForm(t) {
   const L = t.devices || [];
-  open(`<h2>📱 أجهزة ${esc(t.name)}</h2><p class="muted">مسموحله ${t.max_devices} ${t.max_devices === 1 ? 'جهاز' : 'أجهزة'}. أي جهاز جديد بيفوت بيستنّى لحد ما تفعّله.</p>
+  open(`<h2>📱 أجهزة ${esc(t.name)}</h2><p class="muted">مسموحله ${+t.max_devices === 1 ? 'جهاز واحد بس' : t.max_devices + ' أجهزة'}. أي جهاز جديد بيستنّى لحد ما تفعّله، ولما تفعّله بيتسكّر القديم لحاله.</p>
     <div id="dl">${L.length ? L.map(d => `<div class="sum" style="border-bottom:1px solid var(--line);padding:10px 0;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:180px"><b dir="ltr" style="letter-spacing:2px">${esc(d.code)}</b> · ${esc(d.label || 'جهاز')}<br><small class="muted">${esc(d.email)} · آخر مرة ${esc(fdate(d.last_seen))}</small></span>${d.approved ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّل</span>' : '<span class="badge" style="background:#fde7c8;color:#8a4b00">بستنّى</span>'}<button class="btn sm ${d.approved ? 'ghost' : ''}" data-dv="${esc(d.id)}" data-ok="${d.approved ? '0' : '1'}">${d.approved ? 'وقّفه' : 'فعّله'}</button><button class="btn ghost sm" data-dv="${esc(d.id)}" data-ok="x">احذف</button></div>`).join('') : '<p class="muted">لسا ما فات من ولا جهاز.</p>'}</div>
     <div class="row" style="margin-top:12px"><button class="btn ghost" data-x>سكّر</button></div>`, true);
   $('#mod').onclick = async e => {
     const b = e.target.closest('[data-dv]'); if (!b) return;
     if (b.dataset.ok === 'x' && !await ask('تحذف هاد الجهاز؟ إذا رجع فات بيطلب تفعيل من جديد', 'احذف')) return;
+    if (b.dataset.ok === '1') {
+      const on = L.filter(d => d.approved && d.id !== b.dataset.dv);
+      const mx = Math.max(1, +t.max_devices || 1);
+      if (on.length >= mx) { const old = on.slice(mx - 1); if (!await ask('مسموحله ' + (mx === 1 ? 'جهاز واحد' : mx + ' أجهزة') + '. تفعيل هاد الجهاز بيسكّر ' + old.map(d => d.code + ' · ' + (d.label || 'جهاز')).join('، ') + '. نكمل؟', 'فعّله')) return; }
+    }
     try { await DB.vDevice(b.dataset.dv, b.dataset.ok === 'x' ? null : b.dataset.ok === '1'); toast('تمام ✓'); VT = await DB.vTenants(); const t2 = VT.find(x => x.id === t.id); close(); if (t2) devForm(t2); if (S.tab === 'company') pCompany(); } catch (err) { toast(err.message); }
   };
 }
