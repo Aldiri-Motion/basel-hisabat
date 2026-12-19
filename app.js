@@ -268,7 +268,7 @@ async function render() {
       ${navList().map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
-      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${DB.LIVE || !S.companyOnly ? `<button class="th-b bell-b" id="bellB" aria-label="الإشعارات" title="الإشعارات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdot hide" id="bellN"></span></button>` : ''}<button class="th-b" id="thB" aria-label="ليلي أو نهاري" title="ليلي / نهاري">${themeIcon()}</button>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
+      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${S.set.logo && !S.companyOnly ? `<img class="logo shoplogo" src="${esc(S.set.logo)}" alt="">` : logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${DB.LIVE || !S.companyOnly ? `<button class="th-b bell-b" id="bellB" aria-label="الإشعارات" title="الإشعارات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdot hide" id="bellN"></span></button>` : ''}<button class="th-b" id="thB" aria-label="ليلي أو نهاري" title="ليلي / نهاري">${themeIcon()}</button>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
       <div id="netBar" class="netbar hide"></div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
       ${S.shops.length > 1 && !S.companyOnly && S.tab !== 'company' ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
@@ -530,7 +530,7 @@ function salesPos() {
     const items = S.ticket.filter(l => l.qty > 0).map(l => ({ product_id: l.id, qty: l.qty }));
     if (!items.length) return toast('الفاتورة فاضية');
     $('#done').disabled = true;
-    try { const o = await DB.posSale({ shop_id: S.shop, items, discount: S.tDisc || 0, method: S.tMethod, customer_id: S.tMethod === 'debt' ? S.tCust : null, source: 'pos' }); S.ticket = []; S.tDisc = 0; S.tMethod = 'cash'; S.tCust = ''; await refresh(); await loadData(); pSales(); toast('تمت البيعة #' + o.number); }
+    try { const o = await DB.posSale({ shop_id: S.shop, items, discount: S.tDisc || 0, method: S.tMethod, customer_id: S.tMethod === 'debt' ? S.tCust : null, source: 'pos' }); saleFx(); S.ticket = []; S.tDisc = 0; S.tMethod = 'cash'; S.tCust = ''; await refresh(); await loadData(); pSales(); toast('تمت البيعة #' + o.number); }
     catch (err) { $('#done').disabled = false; toast(err.message); }
   };
   if ($('#cam')) $('#cam').onclick = () => scan(code => { const p = prods.find(x => x.barcode === code); if (p) { add(p); toast('انضاف: ' + p.name); } else { stopCam(); newFromScan(code); } });
@@ -675,6 +675,106 @@ function invoiceReceipt(o) {
   t.push(['الدفع', o.pay_method === 'debt' ? 'على الحساب' : o.pay_method === 'card' ? 'فيزا' : 'كاش']);
   return { title: S.set.business_name || '', sub: shopName(o.shop_id), meta: [['فاتورة', '#' + o.number], ['التاريخ', fdate(o.created_at)], ...(o.customer_name ? [['الزبون', o.customer_name]] : [])], items: per, totals: t, foot: o.status === 'cancelled' ? 'فاتورة ملغية' : 'شكرًا لزيارتكم' };
 }
+/* ===== صور الفواتير وكشوف الحساب: بتنرسم كصورة مرتّبة وبتنبعت عالواتس ===== */
+const loadImg = src => new Promise(res => { if (!src) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
+const tr2 = s => (window.tr ? window.tr(s) : s);
+async function paper(spec) {
+  try { await Promise.all(['400 16px Plex', '600 16px Plex', '700 16px Plex'].map(f => document.fonts.load(f, 'بيّاع 123'))); } catch (e) {}
+  const W = 720, P = 36, CW = W - 2 * P, SC = 2, rtl = window.LANG !== 'en', RH = 42;
+  const rows = spec.rows || [], totals = spec.totals || [], meta = (spec.meta || []).filter(m => m && m[1]);
+  const [logo, mark] = await Promise.all([loadImg(S.set.logo), loadImg(LOGO)]);
+  const H = P + 78 + 22 + meta.length * 26 + (meta.length ? 14 : 0) + 40 + rows.length * RH + 14 + totals.length * 38 + (spec.note ? 40 : 0) + 74 + P;
+  const cv = document.createElement('canvas'); cv.width = W * SC; cv.height = H * SC;
+  const c = cv.getContext('2d'); c.scale(SC, SC);
+  const INK = '#1d1b1c', MUT = '#6b6a66', LINE = '#dcdfd8', RED = '#981c24', SOFT = '#eef0ea';
+  const font = (w, s) => { c.font = `${w} ${s}px Plex, "Segoe UI", Tahoma, sans-serif`; };
+  const X = d => rtl ? W - d : d; // مسافة من بداية السطر (يمين بالعربي)
+  const fit = (s, max) => { s = String(s); if (c.measureText(s).width <= max) return s; while (s.length > 1 && c.measureText(s + '…').width > max) s = s.slice(0, -1); return s + '…'; };
+  // d: المسافة من بداية السطر (يمين بالعربي). end: النص بيخلص عند d بدل ما يبلّش منه
+  const txt = (s, d, y, { w = 400, size = 16, color = INK, end = false, num = false, max = 0 } = {}) => {
+    font(w, size); c.fillStyle = color; c.direction = num ? 'ltr' : (rtl ? 'rtl' : 'ltr');
+    c.textAlign = (!end) === rtl ? 'right' : 'left';
+    c.fillText(max ? fit(tr2(s), max) : tr2(s), X(d), y);
+  };
+
+  const line = (y, col = LINE, w = 1) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(P, y); c.lineTo(W - P, y); c.stroke(); };
+  // الورقة
+  c.fillStyle = '#fbfbf9'; c.fillRect(0, 0, W, H); c.fillStyle = RED; c.fillRect(0, 0, W, 6);
+  let y = P;
+  // راس الصفحة: لوجو المحل واسمه، وعلى الطرف التاني نوع الورقة ورقمها
+  let d0 = P;
+  if (logo) { const s = 64, k = Math.min(s / logo.width, s / logo.height), w = logo.width * k, h = logo.height * k; c.drawImage(logo, rtl ? W - P - w : P, y + (s - h) / 2, w, h); d0 = P + 64 + 14; }
+  txt(S.set.business_name || '', d0, y + 28, { w: 700, size: 25, max: CW * 0.55 - (d0 - P) });
+  if (S.set.whatsapp) txt(S.set.whatsapp, d0, y + 56, { size: 15, color: MUT, num: true, end: false });
+  txt(spec.title, W - P, y + 26, { w: 700, size: 22, color: RED, end: true });
+  if (spec.no) txt(spec.no, W - P, y + 52, { w: 600, size: 15, color: INK, end: true, max: CW * 0.4 });
+  txt(spec.date || fdate(new Date().toISOString()), W - P, y + 74, { size: 13.5, color: MUT, end: true });
+  y += 78 + 22; line(y - 10);
+  meta.forEach(([k, v]) => { txt(k + ': ', P, y + 12, { size: 15, color: MUT }); font(400, 15); const kw = c.measureText(tr2(k + ': ')).width; txt(v, P + kw, y + 12, { w: 600, size: 15, max: CW - kw }); y += 26; });
+  if (meta.length) y += 14;
+  // الجدول
+  const cols = spec.cols; let acc = 0; const cell = cols.map(col => { const s = P + acc * CW; acc += col.w; return { s, e: P + acc * CW, num: col.num }; });
+  c.fillStyle = SOFT; c.fillRect(P, y, CW, 34);
+  cols.forEach((col, i) => { const k = cell[i]; if (col.num) txt(col.t, k.e - 8, y + 23, { w: 600, size: 13.5, color: MUT, end: true }); else txt(col.t, k.s + 10, y + 23, { w: 600, size: 13.5, color: MUT }); });
+  y += 40;
+  rows.forEach(r => {
+    r.forEach((v, i) => { const k = cell[i]; if (cols[i].num) txt(v, k.e - 8, y + 26, { size: 15, num: true, end: true }); else txt(v, k.s + 10, y + 26, { size: 15, w: i === 0 ? 600 : 400, max: k.e - k.s - 16 }); });
+    y += RH; line(y - 6);
+  });
+  y += 14;
+  // المجاميع: المهم تحته خطين
+  totals.forEach(([k, v, strong]) => {
+    txt(k, W * 0.45, y + 24, { w: strong ? 700 : 400, size: strong ? 18 : 15, color: strong ? INK : MUT, end: false });
+    txt(v, W - P - 8, y + 24, { w: strong ? 700 : 600, size: strong ? 20 : 15, color: strong ? RED : INK, num: true, end: true });
+    if (strong) { font(700, 20); const tw = c.measureText(v).width, x0 = rtl ? P + 8 : W - P - 8 - tw; c.strokeStyle = RED; c.lineWidth = 1; [32, 36].forEach(dy => { c.beginPath(); c.moveTo(x0, y + dy); c.lineTo(x0 + tw, y + dy); c.stroke(); }); }
+    y += 38;
+  });
+  if (spec.note) { y += 6; font(400, 15); c.fillStyle = MUT; c.direction = rtl ? 'rtl' : 'ltr'; c.textAlign = 'center'; c.fillText(tr2(spec.note), W / 2, y + 22); y += 34; }
+  // التذييل: صادرة من بيّاع
+  const fy = H - P - 18; line(fy - 30);
+  font(400, 13); const ft = tr2('صادرة من بيّاع · حسابات وبضاعة المحل'), fw = c.measureText(ft).width + (mark ? 30 : 0), fx = (W - fw) / 2;
+  if (mark) c.drawImage(mark, rtl ? fx + fw - 22 : fx, fy - 14, 22, 22);
+  c.fillStyle = MUT; c.direction = rtl ? 'rtl' : 'ltr'; c.textAlign = rtl ? 'right' : 'left'; c.fillText(ft, rtl ? fx + fw - 30 : fx + 30, fy + 2);
+  return cv;
+}
+// المعاينة والإرسال: واتساب من تطبيق بيّاع، أو قائمة المشاركة بالمتصفح، أو تنزيل الصورة
+async function showPaper(spec, name, phone) {
+  toast('لحظة، عم نجهّز الصورة…');
+  let cv; try { cv = await paper(spec); } catch (e) { return toast('ما زبطت الصورة: ' + e.message); }
+  const url = cv.toDataURL('image/png');
+  open(`<h2 style="margin:0 0 10px">${esc(spec.title)}${spec.no ? ' ' + esc(spec.no) : ''}</h2><img src="${url}" alt="" style="width:100%;border:1px solid var(--line);border-radius:8px">
+    <div class="row" style="margin-top:12px"><button class="btn" id="ppSend">ابعتها</button><button class="btn ghost" data-x>سكّر</button></div>`, true);
+  $('#ppSend').onclick = async () => {
+    const app = window.SunmiPOS;
+    if (app && typeof app.shareImage === 'function') { if (app.shareImage(url.split(',')[1], '')) return; }
+    else if (app) return toast('حدّث تطبيق بيّاع من is.gd/bayya3 عشان تقدر تبعت الصورة');
+    const blob = await new Promise(r => cv.toBlob(r, 'image/png')), file = new File([blob], name + '.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.png'; document.body.appendChild(a); a.click(); a.remove();
+    toast('نزلت الصورة ✓ ابعتها من الاستوديو' + (phone ? '' : ''));
+  };
+}
+const payName = o => o.pay_method === 'debt' ? 'على الحساب (دين)' : o.pay_method === 'card' ? 'فيزا' : 'كاش';
+function invoiceImage(o) {
+  showPaper({ title: 'فاتورة', no: '#' + o.number, date: fdate(o.created_at),
+    meta: [['الزبون', o.customer_name && o.customer_name !== 'زبون المحل' ? o.customer_name : ''], ['الدفع', payName(o)], ['الحالة', o.status === 'cancelled' ? 'ملغية' : '']],
+    cols: [{ t: 'الصنف', w: .46 }, { t: 'الكمية', w: .16, num: true }, { t: 'السعر', w: .18, num: true }, { t: 'المجموع', w: .20, num: true }],
+    rows: o.items.map(i => [i.name, fq(i.qty) + ' ' + (i.unit || ''), money(i.price), money(i.price * i.qty)]),
+    totals: [...(+o.discount ? [['خصم', '- ' + money(o.discount)]] : []), ['المجموع', money(o.total), true]],
+    note: 'شكرًا لزيارتكم' }, 'فاتورة-' + o.number, o.phone);
+}
+function statementImage(c) {
+  const L = A.ledger.filter(l => l.customer_id === c.id).slice().sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+  let run = 0; const all = L.map(l => { const d = l.kind === 'debt' ? +l.amount : 0, p = l.kind === 'payment' ? +l.amount : 0; run = r2(run + d - p); return [new Date(l.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: '2-digit' }), (l.kind === 'debt' ? 'دين' : 'دفعة') + (l.note && !['دين', 'دفعة'].includes(l.note) ? ' · ' + l.note : ''), d ? money(d) : '', p ? money(p) : '', money(run)]; });
+  const debt = r2(L.filter(l => l.kind === 'debt').reduce((s, l) => s + +l.amount, 0)), pay = r2(L.filter(l => l.kind === 'payment').reduce((s, l) => s + +l.amount, 0));
+  const rows = all.slice(-40);
+  showPaper({ title: 'كشف حساب', no: c.name, date: fdate(new Date().toISOString()),
+    meta: [['الزبون', c.name], ['الجوال', c.phone || ''], ['ملاحظة', all.length > rows.length ? 'آخر ' + rows.length + ' حركة' : '']],
+    cols: [{ t: 'التاريخ', w: .17 }, { t: 'البيان', w: .32 }, { t: 'صار عليه', w: .17, num: true }, { t: 'دفع', w: .17, num: true }, { t: 'الباقي', w: .17, num: true }],
+    rows, totals: [['مجموع الديون', money(debt)], ['مجموع الدفعات', money(pay)], [debt - pay >= 0 ? 'الباقي عليه' : 'إله عندك', money(Math.abs(debt - pay)), true]],
+    note: 'يعطيك العافية' }, 'كشف-حساب-' + c.name, c.phone);
+}
+
 function invoice(o) {
   const msg = `فاتورة #${o.number} - ${shopName(o.shop_id)}\n` + o.items.map(i => `• ${i.name} × ${fq(i.qty)} = ${money(i.price * i.qty)}`).join('\n') + (+o.discount ? `\nخصم: ${money(o.discount)}` : '') + `\nالمجموع: ${money(o.total)}`;
   open(`<div class="inv"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:14px"><div><h2 style="font-size:22px">${esc(S.set.business_name)}</h2><div style="font-size:14px;color:#555">${esc(shopName(o.shop_id))}</div></div><div style="text-align:left;font-size:14px"><b>فاتورة #${esc(o.number)}</b><br>${esc(fdate(o.created_at))}</div></div>
@@ -683,7 +783,8 @@ function invoice(o) {
     ${o.items.map(i => `<tr><td>${esc(i.name)}</td><td>${fq(i.qty)} ${esc(i.unit || '')}</td><td class="n">${esc(money(i.price))}</td><td class="n">${esc(money(i.price * i.qty))}</td></tr>`).join('')}
     ${+o.discount ? `<tr><td colspan="3">خصم</td><td class="n">- ${esc(money(o.discount))}</td></tr>` : ''}
     <tr><td colspan="3"><b>المجموع</b></td><td class="n"><b>${esc(money(o.total))}</b></td></tr></tbody></table></div>
-    <div class="row" style="margin-top:14px"><button class="btn" id="pr">طباعة</button>${o.phone ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(o.phone, msg))}">ابعتها للزبون عالواتس</a>` : ''}</div>`);
+    <div class="row" style="margin-top:14px"><button class="btn" id="pr">طباعة</button><button class="btn ghost" id="invImg">صورة الفاتورة</button>${o.phone ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(o.phone, msg))}">ابعتها للزبون عالواتس</a>` : ''}</div>`);
+  $('#invImg').onclick = () => invoiceImage(o);
   $('#pr').onclick = async () => { if (await posPrint(invoiceReceipt(o))) return; try { window.print(); } catch (e) { toast('الطباعة مش متاحة هون'); } };
 }
 
@@ -767,7 +868,9 @@ function custSheet(id) {
     <div class="accb"><button class="btn" id="aDebt">دين جديد عليه</button><button class="btn okb" id="aPay">دفع</button></div>
     <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">دفع بشيك</button>
     ${c.phone && rem > 0 ? `<a class="btn ghost" style="width:100%;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(waLink(c.phone, remind))}">ذكّره بالباقي عالواتس</a>` : ''}
+    ${L.length ? `<button class="btn ghost" id="cuImg" style="width:100%;margin-bottom:8px">كشف حساب كصورة (للواتس)</button>` : ''}
     <h3 style="font-size:16px;margin:10px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليه')}`, true);
+  if ($('#cuImg')) $('#cuImg').onclick = () => statementImage(c);
   const save = kind => async (amount, note) => { await DB.add('ledger', { customer_id: id, kind, amount, note: note || (kind === 'payment' ? 'دفعة' : 'دين') }); await loadData(); custSheet(id); if (S.tab === 'debts') pDebts(); toast(kind === 'payment' ? 'انسجلت الدفعة ✓' : 'انسجل الدين ✓'); };
   $('#aDebt').onclick = () => moveForm('debt', `دين جديد على ${esc(c.name)}`, `الباقي عليه هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => custSheet(id));
   $('#aPay').onclick = () => moveForm('payment', `${esc(c.name)} دفع`, rem > 0 ? `الباقي عليه: <b>${esc(money(rem))}</b>` : 'ما عليه إشي هلق. إذا بدك تسجّل دين عليه اكبس «رجوع» واختار «دين جديد».', save('payment'), () => custSheet(id));
@@ -1093,6 +1196,7 @@ function pStock() {
         <button class="btn" id="stAdd">+ صنف جديد</button>
         <button class="btn ghost" id="stScan">امسح باركود</button>
         <button class="btn ghost" id="stSend">ابعتها عالواتس</button>
+        <button class="btn ghost" id="stOrder">طلبية للمورد</button>
       </div>
       <div class="stfind">
         <input id="stQ" type="search" placeholder="دوّر على صنف بالاسم أو الباركود" value="${esc(stockQ)}">
@@ -1116,7 +1220,7 @@ function pStock() {
     const rowOf = (p, catName) => { const st = state(p), sub = [catName, pExtra(p)].filter(Boolean).join(' · '); return `<div class="sti s-${st}">
         <img class="sti-i" src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}">
         <div class="sti-m" data-ed="${esc(p.id)}" title="اضغط لتعديل الصنف"><b>${esc(p.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
-        <div class="sti-q"><b>${fq(p.stock)}</b> <small>${esc(p.unit || '')}</small><span>${stName[st]}</span></div>
+        <div class="sti-q"><b>${fq(p.stock)}</b> <small>${esc(p.unit || '')}</small>${(() => { const dl = daysLeft(p); return dl !== null && dl <= 7 && st !== 'out' ? `<span class="soon">بيخلص ${dayWord(dl)}</span>` : `<span>${stName[st]}</span>`; })()}</div>
         <div class="sti-v"><small>قيمته عليك</small>${esc(money(Math.max(0, p.stock) * (+p.cost || 0)))}</div>
         <div class="sti-a"><button class="btn ghost sm sti-in" data-in="${esc(p.id)}">+ وصل</button><button class="btn ghost sm" data-fix="${esc(p.id)}">عدّل</button></div>
       </div>`; };
@@ -1145,6 +1249,7 @@ function pStock() {
     if (bi) stockMove(bi.dataset.in, 'add'); else if (bf) stockMove(bf.dataset.fix, 'set');
   };
   $('#stAdd').onclick = stockNewProd;
+  $('#stOrder').onclick = orderForm;
   $('#stSend').onclick = () => {
     if (!S.set.whatsapp) return toast('حط رقم الواتساب بالإعدادات');
     const L = all.slice().sort((x, y) => x.stock - y.stock);
@@ -1305,8 +1410,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.4.7';
-const APP_LABEL = '1.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.5.0';
+const APP_LABEL = '1.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1680,6 +1785,7 @@ function pSettings() {
     await refresh(); S.tab = 'products'; render(); toast('صار النظام فاضي، ضيف أصنافك');
   };
   subCard();
+  logoCard();
   langCard();
   themeCard();
   notifyCard();
@@ -1714,6 +1820,51 @@ async function openNotifs() {
 setInterval(() => { if (!document.hidden && $('#bellB')) loadNotifs(); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#bellB')) loadNotifs(true); });
 
+/* ===== سرعة البيع: «بيخلص بعد كم يوم» (حسب آخر 14 يوم) ===== */
+let RATE = null, RATE_SIG = '';
+function rates() {
+  const sig = A.orders.length + ':' + (A.orders[0] ? A.orders[0].id : '');
+  if (RATE && RATE_SIG === sig) return RATE;
+  const since = Date.now() - 14 * 864e5, m = {};
+  A.orders.forEach(o => { if (o.status === 'cancelled' || new Date(o.created_at).getTime() < since) return; (o.items || []).forEach(i => { m[i.product_id] = (m[i.product_id] || 0) + (+i.qty || 0); }); });
+  Object.keys(m).forEach(k => { m[k] = m[k] / 14; }); RATE = m; RATE_SIG = sig; return m;
+}
+const daysLeft = p => { const r = rates()[p.id] || 0; return r > 0 && p.stock > 0 ? Math.floor(p.stock / r) : null; };
+const dayWord = n => n <= 0 ? 'اليوم' : n === 1 ? 'بكرة' : n === 2 ? 'بعد يومين' : n <= 10 ? `بعد ${n} أيام` : `بعد ${n} يوم`;
+/* طلبية للمورد: اللي خلص أو رح يخلص خلال أسبوع، بكمية بتكفي أسبوعين، وبتنبعت عالواتس */
+function orderForm() {
+  const R = rates(), all = S.prods.filter(p => p.shop_id === S.shop && p.active !== false);
+  const need = all.map(p => ({ p, dl: daysLeft(p), r: R[p.id] || 0 })).filter(x => x.p.stock <= 5 || (x.dl !== null && x.dl <= 7)).sort((a, b) => (a.dl ?? -1) - (b.dl ?? -1) || a.p.stock - b.p.stock);
+  const sugg = x => Math.max(1, Math.ceil(x.r * 14 - Math.max(0, x.p.stock)) || 10);
+  const sups = credList(S.shop).filter(c => c.phone);
+  open(`<h2>طلبية للمورد</h2><p class="muted" style="margin-top:0">الأصناف اللي خلصت أو رح تخلص خلال أسبوع. الكمية المقترحة بتكفي أسبوعين حسب بيعك. عدّل اللي بدّك، وشيل الصح عن اللي ما بدّك إياه.</p>
+    ${need.length ? `<div class="ordl">${need.map((x, i) => `<label class="ordi"><input type="checkbox" data-o="${i}" checked><span><b>${esc(x.p.name)}</b><small>بالمحل ${fq(x.p.stock)} ${esc(x.p.unit || '')}${x.dl !== null ? ' · بيخلص ' + dayWord(x.dl) : x.p.stock <= 0 ? ' · خلص' : ''}</small></span><input type="number" inputmode="numeric" min="0" step="1" value="${sugg(x)}" data-q="${i}" aria-label="الكمية"><em>${esc(x.p.unit || '')}</em></label>`).join('')}</div>` : '<p class="card empty">كل البضاعة متوفرة، ما في إشي لازم تطلبه ✓</p>'}
+    ${need.length ? `<label style="margin-top:10px">لمين؟<select id="ordTo"><option value="">بختار من الواتس</option>${sups.map(c => `<option value="${esc(c.phone)}">${esc(c.name)}</option>`).join('')}</select></label>
+    <div class="row" style="margin-top:12px"><button class="btn" id="ordSend">ابعت الطلبية عالواتس</button><button class="btn ghost" data-x>سكّر</button></div>` : ''}`);
+  if (!need.length) return;
+  $('#ordSend').onclick = () => {
+    const L = need.map((x, i) => ({ x, on: $(`[data-o="${i}"]`).checked, q: +$(`[data-q="${i}"]`).value })).filter(y => y.on && y.q > 0);
+    if (!L.length) return toast('اختار صنف واحد على الأقل');
+    const t = `مرحبا، بدي طلبية لـ ${S.set.business_name || 'المحل'}:\n` + L.map(y => `• ${y.x.p.name}: ${fq(y.q)} ${y.x.p.unit || ''}`).join('\n') + '\n\nيعطيك العافية';
+    const ph = $('#ordTo').value, a = document.createElement('a');
+    a.href = ph ? waLink(ph, t) : 'https://wa.me/?text=' + encodeURIComponent(t); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  };
+}
+/* ===== إحساس البيعة: ✓ بتنرسم مع صوت خفيف ورجّة ===== */
+const SFX_K = 'bayya3_sale_fx', saleFxOn = () => lsGet(SFX_K) !== '0';
+let AC = null;
+function saleFx() {
+  if (!saleFxOn()) return;
+  try { if (navigator.vibrate) navigator.vibrate(25); } catch (e) {}
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const t0 = AC.currentTime + 0.01;
+    [[1318.5, 0], [1760, 0.09]].forEach(([f, d]) => { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t0 + d); g.gain.exponentialRampToValueAtTime(0.16, t0 + d + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + d + 0.32); o.connect(g); g.connect(AC.destination); o.start(t0 + d); o.stop(t0 + d + 0.36); });
+  } catch (e) {}
+  const el = document.createElement('div'); el.className = 'sfx'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="24"/><path d="M15 27.5l7.5 7.5L37.5 19"/></svg>';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1150);
+}
+
 /* ===== ليلي ونهاري ===== */
 const THEME_K = 'bayya3_theme';
 const getTheme = () => { try { const t = localStorage.getItem(THEME_K); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } };
@@ -1729,6 +1880,21 @@ const themeIcon = () => isDark()
   : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>';
 applyMode();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getTheme() === 'auto') { applyMode(); if ($('#thB')) $('#thB').innerHTML = themeIcon(); } }); } catch (e) {}
+function logoCard() {
+  if (S.companyOnly) return;
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
+  const lg = S.set.logo;
+  box.innerHTML = `<h2>لوجو المحل</h2><div class="row" style="gap:14px;align-items:center">
+    <div class="lgprev">${lg ? `<img src="${esc(lg)}" alt="">` : '<span class="muted">ما في لوجو</span>'}</div>
+    <div style="display:grid;gap:8px;flex:1;min-width:180px"><p class="muted" style="margin:0;font-size:14px">بيطلع فوق باسم المحل، وعلى صور الفواتير وكشوف الحساب.</p>
+    <div class="row" style="gap:8px"><label class="btn ghost sm" style="cursor:pointer">${lg ? 'غيّر اللوجو' : 'اختار صورة'}<input type="file" id="lgUp" accept="image/*" hidden></label>${lg ? '<button class="btn ghost sm delb" id="lgDel">شيل اللوجو</button>' : ''}</div></div></div>`;
+  $('#panel').appendChild(box);
+  $('#lgUp').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return; toast('عم نرفع اللوجو…');
+    try { const url = await DB.upload(f); S.set = await DB.saveSettings({ logo: url }); render(); toast('انحفظ اللوجو ✓'); } catch (err) { toast('ما زبط: ' + err.message); }
+  };
+  if ($('#lgDel')) $('#lgDel').onclick = async () => { try { S.set = await DB.saveSettings({ logo: '' }); render(); toast('انشال اللوجو'); } catch (err) { toast(err.message); } };
+}
 function langCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
   box.innerHTML = `<h2 data-notr>اللغة · Language</h2><div class="stF fit" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-notr>${[['ar', 'العربية'], ['en', 'English']].map(([k, n]) => `<button type="button" class="${(window.LANG || 'ar') === k ? 'on' : ''}" data-lg="${k}">${n}</button>`).join('')}</div>`;
@@ -1739,6 +1905,8 @@ function themeCard() {
   const t = getTheme();
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
   box.innerHTML = `<h2>المظهر</h2><div class="stF fit" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'تلقائي']].map(([k, n]) => `<button type="button" class="${t === k ? 'on' : ''}" data-th="${k}">${n}</button>`).join('')}</div>`;
+  box.insertAdjacentHTML('beforeend', `<label class="tog" style="margin-top:12px"><input type="checkbox" id="sfxT" ${saleFxOn() ? 'checked' : ''}> صوت ورجّة خفيفة لما تخلص البيعة</label>`);
+  box.querySelector('#sfxT').onchange = e => { lsSet(SFX_K, e.target.checked ? '1' : '0'); if (e.target.checked) saleFx(); };
   box.onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; setTheme(b.dataset.th); if ($('#thB')) $('#thB').innerHTML = themeIcon(); pSettings(); };
   $('#panel').appendChild(box);
 }

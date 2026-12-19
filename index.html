@@ -424,6 +424,24 @@ table.t th{font-weight:500}
 .nit:first-child{border-top:0}.nit.new{border-inline-start-color:var(--c);background:color-mix(in srgb,var(--soft) 55%,transparent)}
 .nit b{font-size:15px}.nit p{margin:0;color:var(--ink);font-size:14px;white-space:pre-line;line-height:1.55}.nit small{color:var(--mut);font-size:12.5px}
 @media(max-width:380px){.abar{gap:8px}.abar .th-b,.abar .cam-b{width:40px;height:40px}}
+.lgprev{width:84px;height:84px;border:1px dashed var(--line);border-radius:10px;display:grid;place-items:center;overflow:hidden;background:var(--card);flex:none;font-size:12px;text-align:center}.lgprev img{width:100%;height:100%;object-fit:contain}
+img.shoplogo{object-fit:contain!important;background:#fff!important;border:1px solid var(--line)}
+
+/* «بيخلص بعد…» وطلبية المورد */
+.sti-q .soon{color:light-dark(#8a5a00,#e2c27e)!important}
+.ordl{display:grid;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.ordi{display:grid;grid-template-columns:22px minmax(0,1fr) 74px auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line);color:var(--ink);cursor:pointer}
+.ordi:first-child{border-top:0}.ordi input[type=checkbox]{width:20px;min-height:20px;margin:0;accent-color:var(--c)}
+.ordi span{display:grid;gap:1px;min-width:0}.ordi span small{color:var(--mut);font-size:12.5px}.ordi input[type=number]{min-height:38px;margin:0;text-align:center;padding:4px}.ordi em{font-style:normal;color:var(--mut);font-size:13px;min-width:34px}
+/* إحساس البيعة */
+.sfx{position:fixed;inset:0;display:grid;place-items:center;z-index:300;pointer-events:none;animation:sfxOut 1.15s ease forwards}
+.sfx svg{width:108px;height:108px;padding:14px;border-radius:50%;background:color-mix(in srgb,var(--card) 92%,transparent);box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.sfx circle{fill:none;stroke:var(--ok);stroke-width:2.5;stroke-dasharray:151;stroke-dashoffset:151;animation:sfxDraw .45s ease-out forwards}
+.sfx path{fill:none;stroke:var(--ok);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:36;stroke-dashoffset:36;animation:sfxDraw .3s .3s ease-out forwards}
+@keyframes sfxDraw{to{stroke-dashoffset:0}}
+@keyframes sfxOut{0%{opacity:0;transform:scale(.9)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.sfx circle,.sfx path{stroke-dashoffset:0}}
+@media(max-width:700px){.stact{grid-template-columns:1fr 1fr}}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>
