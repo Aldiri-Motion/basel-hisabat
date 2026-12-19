@@ -104,6 +104,24 @@ window.DB = (() => {
   }
   const toDataURL = b => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
 
+  // سطر بيعة: عادي، فرط (بالحبة من الباكيت)، أو بالمبلغ (بعشرة شيكل). take = قديش بينقص من المخزون
+  const r6 = n => Math.round((+n || 0) * 1e6) / 1e6;
+  function saleLine(pr, it) {
+    if (it.mode === 'loose') {
+      const lo = (pr.extra || {}).loose || {}, pn = +lo.n, lp = +lo.price;
+      if (!(pn > 1) || !(lp > 0)) throw new Error('الصنف «' + pr.name + '» ما إله بيع فرط');
+      const q = Math.max(1, Math.round(+it.qty || 1));
+      return { take: q / pn, sub: lp * q, line: { product_id: pr.id, name: pr.name, unit: lo.u || 'حبة', price: lp, cost: Math.round(pr.cost / pn * 1e4) / 1e4, qty: q, pn } };
+    }
+    if (it.mode === 'amount') {
+      const a = r2(+it.amount || 0); if (a <= 0) throw new Error('اكتب المبلغ'); if (!(+pr.price > 0)) throw new Error('الصنف «' + pr.name + '» ما إله سعر');
+      const q = r6(a / pr.price);
+      return { take: q, sub: a, line: { product_id: pr.id, name: pr.name, unit: pr.unit, price: pr.price, cost: pr.cost, qty: q, amt: a } };
+    }
+    const q = Math.max(0.001, r3(it.qty));
+    return { take: q, sub: pr.price * q, line: { product_id: pr.id, name: pr.name, unit: pr.unit, price: pr.price, cost: pr.cost, qty: q } };
+  }
+  const takeOf = i => (+i.qty || 0) / (+i.pn || 1);
   function localPos(p) {
     const d = load();
     if (!p.shop_id) throw new Error('اختار المحل');
@@ -112,9 +130,7 @@ window.DB = (() => {
     let sub = 0; const items = [];
     for (const it of p.items) {
       const pr = d.products.find(x => x.id === it.product_id && x.shop_id === p.shop_id); if (!pr) throw new Error('صنف مش من هاد المحل');
-      const q = Math.max(0.001, r3(it.qty));
-      pr.stock = r3(pr.stock - q); sub += pr.price * q;
-      items.push({ product_id: pr.id, name: pr.name, unit: pr.unit, price: pr.price, cost: pr.cost, qty: q });
+      const L = saleLine(pr, it); pr.stock = r6(pr.stock - L.take); sub += L.sub; items.push(L.line);
     }
     sub = r2(sub);
     const disc = Math.min(sub, Math.max(0, +p.discount || 0)), total = r2(sub - disc);
@@ -131,7 +147,7 @@ window.DB = (() => {
     if (!p.items || !p.items.length) throw new Error('الفاتورة فاضية');
     const prods = cGet('products') || [], custs = cGet('customers') || [];
     let sub = 0; const items = [];
-    for (const it of p.items) { const pr = prods.find(x => x.id === it.product_id); if (!pr) throw new Error('صنف مش موجود'); const q = Math.max(0.001, r3(it.qty)); pr.stock = r3(pr.stock - q); sub += pr.price * q; items.push({ product_id: pr.id, name: pr.name, unit: pr.unit, price: pr.price, cost: pr.cost, qty: q }); }
+    for (const it of p.items) { const pr = prods.find(x => x.id === it.product_id); if (!pr) throw new Error('صنف مش موجود'); const L = saleLine(pr, it); pr.stock = r6(+pr.stock - L.take); sub += L.sub; items.push(L.line); }
     cSet('products', prods); sub = r2(sub);
     const disc = Math.min(sub, Math.max(0, +p.discount || 0)), total = r2(sub - disc), cu = p.customer_id ? custs.find(c => c.id === p.customer_id) : null;
     const meth = p.method === 'debt' ? 'debt' : p.method === 'card' ? 'card' : 'cash';
@@ -144,7 +160,7 @@ window.DB = (() => {
   }
   function offUndo(id, drop) { // إلغاء بيعة على النسخة اللي عالجهاز
     const orders = cGet('orders') || [], o = orders.find(x => x.id === id); if (!o) return;
-    const prods = cGet('products') || []; o.items.forEach(i => { const pr = prods.find(x => x.id === i.product_id); if (pr) pr.stock = r3(+pr.stock + +i.qty); }); cSet('products', prods);
+    const prods = cGet('products') || []; o.items.forEach(i => { const pr = prods.find(x => x.id === i.product_id); if (pr) pr.stock = r6(+pr.stock + takeOf(i)); }); cSet('products', prods);
     if (drop) cSet('orders', orders.filter(x => x.id !== id)); else { o.status = 'cancelled'; cSet('orders', orders); }
     cMut('ledger', L => { const i = L.findIndex(l => l.id === 'off-' + id || (o.pay_method === 'debt' && l.customer_id === o.customer_id && l.note === 'فاتورة #' + o.number)); if (i >= 0) L.splice(i, 1); });
   }
@@ -178,7 +194,7 @@ window.DB = (() => {
       const li = o.items.find(i => i.product_id === it.product_id); if (!li) throw new Error('الصنف مش بهاي الفاتورة');
       if (q > +li.qty + 1e-9) throw new Error('بترجّع أكتر من اللي انباع');
       li.qty = r3(li.qty - q); li.ret = r3((+li.ret || 0) + q);
-      const p = d.products.find(x => x.id === li.product_id); if (p) p.stock = r3(p.stock + q);
+      const p = d.products.find(x => x.id === li.product_id); if (p) p.stock = r6(p.stock + q / (+li.pn || 1));
       gross += li.price * q;
     }
     if (gross <= 0) throw new Error('اختار شو بدك ترجّع');
@@ -191,7 +207,7 @@ window.DB = (() => {
   function localCancel(id) {
     const d = load(), o = d.orders.find(x => x.id === id);
     if (!o || o.status === 'cancelled') return;
-    o.items.forEach(i => { const p = d.products.find(x => x.id === i.product_id); if (p) p.stock = r3(p.stock + i.qty); });
+    o.items.forEach(i => { const p = d.products.find(x => x.id === i.product_id); if (p) p.stock = r6(p.stock + takeOf(i)); });
     if (o.pay_method === 'debt') d.ledger = d.ledger.filter(l => !(l.customer_id === o.customer_id && l.note === 'فاتورة #' + o.number));
     o.status = 'cancelled'; save();
   }

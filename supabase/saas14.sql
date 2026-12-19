@@ -1,3 +1,4 @@
+-- (v2: بيراعي pn للبيع الفرط)
 -- مرتجع: ترجيع صنف (أو أكتر) من فاتورة. الكمية بترجع للبضاعة، والفاتورة بتنقص، وإذا كانت دين بينقص دين الزبون
 create or replace function return_items(oid uuid, its jsonb) returns jsonb language plpgsql security invoker set search_path = public as $$
 declare o orders%rowtype; it jsonb; arr jsonb; i int; q numeric; cur numeric; pr numeric; gross numeric := 0; refund numeric; ratio numeric; newsub numeric; newtot numeric; led ledger%rowtype;
@@ -16,7 +17,7 @@ begin
     cur := (arr->i->>'qty')::numeric; pr := (arr->i->>'price')::numeric;
     if q > cur then raise exception 'بترجّع أكتر من اللي انباع'; end if;
     arr := jsonb_set(arr, array[i::text], (arr->i) || jsonb_build_object('qty', round(cur - q, 3), 'ret', round(coalesce((arr->i->>'ret')::numeric, 0) + q, 3)));
-    update products set stock = stock + q where id = (it->>'product_id')::uuid;
+    update products set stock = stock + q / coalesce(nullif(arr->i->>'pn', '')::numeric, 1) where id = (it->>'product_id')::uuid;
     gross := gross + pr * q;
   end loop;
   if gross <= 0 then raise exception 'اختار شو بدك ترجّع'; end if;

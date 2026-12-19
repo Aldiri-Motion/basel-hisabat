@@ -18,7 +18,19 @@ const sameBc = (a, b) => !!a && !!b && bcKey(a) === bcKey(b);
 /* التعبئة: صنف بينباع بالباكيت وبيجي بكروز (فيه مثلًا ١٠ باكيت). المخزون دايمًا بالوحدة الصغيرة */
 const BIG_UNITS = ['كروز', 'كرتونة', 'شدّة', 'صندوق', 'طرد', 'درزن'];
 const pkOf = p => { const k = p && p.extra && p.extra.pk; return k && +k.n > 1 ? { u: k.u || 'كروز', n: +k.n } : null; };
-const qtyTxt = (p, q) => { q = +q || 0; const k = pkOf(p), u = (p && p.unit) || 'حبة'; if (!k || q < k.n) return fq(q) + ' ' + u; const c = Math.floor(q / k.n + 1e-9), r = Math.round((q - c * k.n) * 1000) / 1000; return fq(c) + ' ' + k.u + (r > 0 ? ' و' + fq(r) + ' ' + u : ''); };
+const looseOf = p => { const k = p && p.extra && p.extra.loose; return k && +k.n > 1 && +k.price > 0 ? { u: k.u || 'حبة', n: +k.n, price: +k.price } : null; };
+const WEIGHT = ['كيلو', 'غرام', 'لتر', 'متر'];
+const amtOk = p => !!p && (WEIGHT.includes(p.unit) || !!(p.extra && p.extra.amt));
+function qtyTxt(p, q) {
+  q = +q || 0; const k = pkOf(p), lo = looseOf(p), u = (p && p.unit) || 'حبة';
+  let whole = q, tail = '';
+  if (lo) { whole = Math.floor(q + 1e-6); const pc = Math.round((q - whole) * lo.n); if (pc >= lo.n) { whole++; } else if (pc > 0) tail = fq(pc) + ' ' + lo.u; }
+  else if (Math.abs(q - Math.round(q)) > 1e-6) return (k && q >= k.n ? fq(Math.floor(q / k.n)) + ' ' + k.u + ' و' : '') + fq(k && q >= k.n ? q - Math.floor(q / k.n) * k.n : q) + ' ' + u;
+  let head = '';
+  if (k && whole >= k.n) { const c = Math.floor(whole / k.n + 1e-9), r = whole - c * k.n; head = fq(c) + ' ' + k.u + (r > 0 ? ' و' + fq(r) + ' ' + u : ''); }
+  else if (whole > 0 || !tail) head = fq(whole) + ' ' + u;
+  return head && tail ? head + ' و' + tail : head || tail;
+}
 const money = n => r2(n).toLocaleString('en-US') + ' ' + (S.set.currency || '₪');
 const img = p => (p.images && p.images[0]) || PH;
 const waNum = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('00')) d = d.slice(2); if (d.startsWith('0')) d = (/^05[96]/.test(d) ? '970' : '972') + d.slice(1); return d; };
@@ -500,6 +512,19 @@ function salesDay() {
     catch (err) { btn.disabled = false; toast(err.message); }
   };
 }
+/* بيع بالمبلغ: الزبون بيقول «بعشرة» وبيّاع بيحسب الكمية */
+function amountAsk(p, done) {
+  const q = a => Math.round(a / p.price * 1000) / 1000;
+  open(`<h2>${esc(p.name)} · بقديش؟</h2><p class="muted" style="margin-top:0">سعر الـ${esc(p.unit || 'حبة')} ${esc(money(p.price))}</p>
+    <div class="kchips">${[5, 10, 15, 20, 30, 50].map(v => `<button type="button" data-v="${v}">${v}</button>`).join('')}</div>
+    <form id="amf" style="display:grid;gap:10px;margin-top:12px"><input name="a" type="number" inputmode="decimal" step="0.5" min="0.5" required class="bigin" placeholder="المبلغ">
+      <p class="muted" id="amq" style="margin:0;text-align:center;min-height:1.4em"></p>
+      <div class="row"><button class="btn">أضف للفاتورة</button><button type="button" class="btn ghost" data-x>سكّر</button></div></form>`);
+  const inp = $('#amf [name=a]'), show = () => { const a = +inp.value || 0; $('#amq').textContent = a > 0 ? `= ${fq(q(a))} ${p.unit || ''}` : ''; };
+  inp.oninput = show; setTimeout(() => inp.focus(), 60);
+  $('#mod').querySelector('.kchips').onclick = e => { const b = e.target.closest('[data-v]'); if (b) { inp.value = b.dataset.v; show(); } };
+  $('#amf').onsubmit = e => { e.preventDefault(); const a = r2(+inp.value || 0); if (a <= 0) return; close(); done(a); };
+}
 function salesPos() {
   const hasCam = hasCamera();
   const custs = A.custs.filter(c => c.shop_id === S.shop);
@@ -513,10 +538,13 @@ function salesPos() {
       <button class="btn" id="done" style="width:100%;margin-top:12px;min-height:54px;font-size:18px">أتمم البيعة</button>
       <button class="btn ghost sm" id="clr" style="width:100%;margin-top:8px">فاتورة جديدة</button></div></div>`;
   const prods = S.prods.filter(p => p.shop_id === S.shop && p.active);
-  const tiles = () => { const q = $('#bc').value.trim(); const L = prods.filter(p => !q || pText(p).includes(q) || sameBc(p.barcode, q)).slice(0, 30); $('#tiles').innerHTML = L.map(p => `<button class="tile" data-add="${esc(p.id)}"><img src="${esc(img(p))}" alt=""><span>${esc(p.name)}</span><b class="price">${esc(money(p.price))}</b></button>`).join('') || '<div class="empty">ما في صنف بهاد الاسم</div>'; };
-  const total = () => { const sub = S.ticket.reduce((s, l) => s + l.price * l.qty, 0); return sub - Math.min(sub, +S.tDisc || 0); };
-  const draw = () => { $('#tl').innerHTML = S.ticket.length ? S.ticket.map((l, i) => `<div class="tline"><div><b>${esc(l.name)}</b><div class="muted" style="font-size:13px">${esc(money(l.price))} / ${esc(l.unit)}${l.pk ? ` · <button type="button" class="linkb" data-pkadd="${i}">+ ${esc(l.pk.u)} (${l.pk.n})</button>${l.qty >= l.pk.n ? ` · ${esc(qtyTxt({ unit: l.unit, extra: { pk: l.pk } }, l.qty))}` : ''}` : ''}</div></div><input type="number" min="0" step="${l.unit === 'كيلو' ? 0.1 : 1}" value="${fq(l.qty)}" data-q="${i}" aria-label="الكمية"><b class="price">${esc(money(l.price * l.qty))}</b><button data-rm="${i}" aria-label="شيل">×</button></div>`).join('') : '<p class="muted">امسح باركود أو اكبس على صنف عشان ينضاف</p>'; $('#ttot').textContent = money(total()); };
-  const add = p => { const l = S.ticket.find(x => x.id === p.id); if (l) l.qty = Math.round((l.qty + 1) * 1000) / 1000; else S.ticket.push({ id: p.id, name: p.name, unit: p.unit || 'حبة', price: p.price, qty: 1, pk: pkOf(p) }); draw(); };
+  const tiles = () => { const q = $('#bc').value.trim(); const L = prods.filter(p => !q || pText(p).includes(q) || sameBc(p.barcode, q)).slice(0, 30); $('#tiles').innerHTML = L.map(p => { const lo = looseOf(p), am = amtOk(p); return `<div class="tilew"><button class="tile" data-add="${esc(p.id)}"><img src="${esc(img(p))}" alt=""><span>${esc(p.name)}</span><b class="price">${esc(money(p.price))}</b></button>${lo || am ? `<div class="tch">${lo ? `<button type="button" data-loose="${esc(p.id)}">${esc(lo.u)} ${esc(money(lo.price))}</button>` : ''}${am ? `<button type="button" data-amt="${esc(p.id)}">بالمبلغ</button>` : ''}</div>` : ''}</div>`; }).join('') || '<div class="empty">ما في صنف بهاد الاسم</div>'; };
+  const lineT = l => l.mode === 'amount' ? +l.amount || 0 : l.price * l.qty;
+  const total = () => { const sub = S.ticket.reduce((s, l) => s + lineT(l), 0); return sub - Math.min(sub, +S.tDisc || 0); };
+  const draw = () => { $('#tl').innerHTML = S.ticket.length ? S.ticket.map((l, i) => `<div class="tline"><div><b>${esc(l.name)}</b><div class="muted" style="font-size:13px">${l.mode === 'amount' ? `بالمبلغ · ${esc(fq(Math.round(l.amount / l.price * 1000) / 1000))} ${esc(l.unit)}` : `${esc(money(l.price))} / ${esc(l.unit)}${l.mode === 'loose' ? ' · فرط' : ''}`}${l.pk && !l.mode ? ` · <button type="button" class="linkb" data-pkadd="${i}">+ ${esc(l.pk.u)} (${l.pk.n})</button>${l.qty >= l.pk.n ? ` · ${esc(qtyTxt({ unit: l.unit, extra: { pk: l.pk } }, l.qty))}` : ''}` : ''}</div></div>${l.mode === 'amount' ? `<input type="number" min="0" step="0.5" inputmode="decimal" value="${fq(l.amount)}" data-a="${i}" aria-label="المبلغ">` : `<input type="number" min="0" step="${WEIGHT.includes(l.unit) ? 0.1 : 1}" value="${fq(l.qty)}" data-q="${i}" aria-label="الكمية">`}<b class="price">${esc(money(lineT(l)))}</b><button data-rm="${i}" aria-label="شيل">×</button></div>`).join('') : '<p class="muted">امسح باركود أو اكبس على صنف عشان ينضاف</p>'; $('#ttot').textContent = money(total()); };
+  const add = p => { const l = S.ticket.find(x => x.id === p.id && !x.mode); if (l) l.qty = Math.round((l.qty + 1) * 1000) / 1000; else S.ticket.push({ id: p.id, name: p.name, unit: p.unit || 'حبة', price: p.price, qty: 1, pk: pkOf(p) }); draw(); };
+  const addLoose = p => { const lo = looseOf(p); if (!lo) return; const l = S.ticket.find(x => x.id === p.id && x.mode === 'loose'); if (l) l.qty++; else S.ticket.push({ id: p.id, mode: 'loose', name: p.name, unit: lo.u, price: lo.price, qty: 1 }); draw(); };
+  const addAmt = p => amountAsk(p, a => { S.ticket.push({ id: p.id, mode: 'amount', name: p.name, unit: p.unit || 'حبة', price: p.price, amount: a, qty: 1 }); draw(); });
   tiles(); draw();
   $('#bc').oninput = tiles;
   $('#bc').onkeydown = e => {
@@ -525,15 +553,25 @@ function salesPos() {
     const p = prods.find(x => sameBc(x.barcode, q)) || (prods.filter(x => x.name.includes(q)).length === 1 ? prods.find(x => x.name.includes(q)) : null);
     if (p) { add(p); $('#bc').value = ''; tiles(); } else if (/^\d{4,}$/.test(q)) { $('#bc').value = ''; tiles(); newFromScan(q); } else toast('ما لقينا هاد الصنف، اكبس عليه من تحت');
   };
-  $('#tiles').onclick = e => { const b = e.target.closest('[data-add]'); if (b) add(prods.find(p => p.id === b.dataset.add)); };
-  $('#tl').oninput = e => { const q = e.target.closest('[data-q]'); if (q) { const l = S.ticket[+q.dataset.q]; l.qty = +q.value || 0; q.parentElement.querySelector('.price').textContent = money(l.price * l.qty); $('#ttot').textContent = money(total()); } };
+  $('#tiles').onclick = e => {
+    const b = e.target.closest('[data-add]'), lb = e.target.closest('[data-loose]'), ab = e.target.closest('[data-amt]');
+    if (b) add(prods.find(p => p.id === b.dataset.add));
+    if (lb) addLoose(prods.find(p => p.id === lb.dataset.loose));
+    if (ab) addAmt(prods.find(p => p.id === ab.dataset.amt));
+  };
+  $('#tl').oninput = e => {
+    const q = e.target.closest('[data-q]'), a = e.target.closest('[data-a]');
+    if (q) { const l = S.ticket[+q.dataset.q]; l.qty = +q.value || 0; q.parentElement.querySelector('.price').textContent = money(lineT(l)); }
+    if (a) { const l = S.ticket[+a.dataset.a]; l.amount = +a.value || 0; a.parentElement.querySelector('.price').textContent = money(lineT(l)); }
+    $('#ttot').textContent = money(total());
+  };
   $('#tl').onclick = e => { const r = e.target.closest('[data-rm]'), k = e.target.closest('[data-pkadd]'); if (r) { S.ticket.splice(+r.dataset.rm, 1); draw(); } if (k) { const l = S.ticket[+k.dataset.pkadd]; l.qty = Math.round((l.qty + l.pk.n) * 1000) / 1000; draw(); } };
   $('#disc').oninput = e => { S.tDisc = +e.target.value || 0; $('#ttot').textContent = money(total()); };
   $('#pm').onclick = e => { const b = e.target.closest('[data-pm]'); if (!b) return; S.tMethod = b.dataset.pm; $$('[data-pm]').forEach(x => x.classList.toggle('on', x === b)); $('#custBox').classList.toggle('hide', S.tMethod !== 'debt'); };
   $('#tcust').onchange = e => { S.tCust = e.target.value; };
   $('#clr').onclick = () => { S.ticket = []; S.tDisc = 0; S.tMethod = 'cash'; S.tCust = ''; pSales(); };
   $('#done').onclick = async () => {
-    const items = S.ticket.filter(l => l.qty > 0).map(l => ({ product_id: l.id, qty: l.qty }));
+    const items = S.ticket.filter(l => l.mode === 'amount' ? l.amount > 0 : l.qty > 0).map(l => l.mode === 'amount' ? { product_id: l.id, mode: 'amount', amount: r2(l.amount) } : l.mode === 'loose' ? { product_id: l.id, mode: 'loose', qty: Math.round(l.qty) } : { product_id: l.id, qty: l.qty });
     if (!items.length) return toast('الفاتورة فاضية');
     $('#done').disabled = true;
     try { const o = await DB.posSale({ shop_id: S.shop, items, discount: S.tDisc || 0, method: S.tMethod, customer_id: S.tMethod === 'debt' ? S.tCust : null, source: 'pos' }); saleFx(); S.ticket = []; S.tDisc = 0; S.tMethod = 'cash'; S.tCust = ''; await refresh(); await loadData(); pSales(); toast('تمت البيعة #' + o.number); }
@@ -1680,8 +1718,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.7.4';
-const APP_LABEL = '1.6.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.8.0';
+const APP_LABEL = '1.7'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1945,7 +1983,7 @@ function pProducts() {
 }
 /* ===== قالب لكل نوع محل: الوحدات، التصنيفات الجاهزة، والخانات اللي بتلزمه ===== */
 const PRESETS = [
-  { k: 'tobacco', m: /دخان|أراجيل|اراجيل|معسل|سجائر/, units: ['باكيت', 'علبة', 'حبة', 'كيلو'], unit: 'باكيت', pk: { u: 'كروز', n: 10 }, cats: ['سجائر', 'معسل', 'فحم', 'أراجيل وقطعها', 'ولّاعات وإكسسوارات'], f: [], ph: 'مثلًا: مالبورو أحمر' },
+  { k: 'tobacco', m: /دخان|أراجيل|اراجيل|معسل|سجائر/, units: ['باكيت', 'علبة', 'حبة', 'كيلو', 'غرام'], unit: 'باكيت', pk: { u: 'كروز', n: 10 }, lo: { u: 'سيجارة', n: 20 }, cats: ['سجائر', 'معسل', 'فحم', 'أراجيل وقطعها', 'ولّاعات وإكسسوارات'], f: [], ph: 'مثلًا: مالبورو أحمر' },
   { k: 'pharmacy', m: /صيدل|أدوية|ادوية|دواء/, units: ['علبة', 'شريط', 'حبة', 'زجاجة', 'أنبوب', 'قطعة'], unit: 'علبة', cats: ['أدوية', 'مكمّلات وفيتامينات', 'عناية بالبشرة', 'أطفال', 'مستلزمات طبية'], f: ['expiry', 'sci', 'batch'], ph: 'مثلًا: بنادول ٥٠٠ ملغ' },
   { k: 'cars', m: /سيار|ميكانيك|كراج|قطع/, units: ['قطعة', 'طقم', 'لتر', 'علبة', 'متر'], unit: 'قطعة', cats: ['قطع محرك', 'فرامل وعفشة', 'زيوت وفلاتر', 'كهرباء وبطاريات', 'إطارات', 'أجرة تصليح'], f: ['part_no', 'car'], ph: 'مثلًا: فلتر زيت كورولا ٢٠١٥' },
   { k: 'clothes', m: /ملابس|أحذية|احذية|إكسسوار|اكسسوار|بوتيك/, units: ['قطعة', 'زوج', 'طقم'], unit: 'قطعة', cats: ['رجالي', 'نسائي', 'أطفال', 'أحذية', 'إكسسوارات'], f: ['size', 'color'], ph: 'مثلًا: بلوزة قطن' },
@@ -1972,6 +2010,7 @@ function productForm(p, defCat) {
   const units = [...new Set([...pr.units, p.unit || pr.unit])], xf = pr.f.filter(k => XF[k]), ex = p.extra || {};
   const showExp = pr.f.includes('expiry') || !!p.expiry;
   const pk0 = pkOf(p), pkD = pk0 || pr.pk || { u: 'كرتونة', n: 12 };
+  const lo0 = looseOf(p), loD = lo0 || pr.lo || { u: 'حبة', n: 10 };
   let ims = (p.images || []).slice(0, 1);
   open(`<h2 style="font-size:22px;margin-bottom:12px">${p.id ? 'تعديل صنف' : 'صنف جديد'} · ${esc(shopName(S.shop))}</h2><form id="pf2" style="display:grid;gap:10px">
     <label>صورة الصنف</label><div class="thumbs" id="th"></div>
@@ -1983,6 +2022,10 @@ function productForm(p, defCat) {
       <div id="pkD" class="${pk0 ? '' : 'hide'}"><div class="grid2"><label>شو اسمه؟<select id="pkU">${[...new Set([...BIG_UNITS, pkD.u])].map(u => `<option ${u === pkD.u ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label><label>كم <b class="pkS">${esc(p.unit || pr.unit)}</b> بالـ<b class="pkB">${esc(pkD.u)}</b>؟<input id="pkN" type="number" inputmode="numeric" min="2" step="1" value="${pkD.n}"></label></div>
         <label style="margin-top:10px">سعر الـ<b class="pkB">${esc(pkD.u)}</b> عليك (اختياري، بنحسب منه سعر الـ<b class="pkS">${esc(p.unit || pr.unit)}</b>)<input id="pkC" type="number" inputmode="decimal" step="0.01" min="0" placeholder="مثلًا: 180" value="${pk0 && +p.cost ? esc(Math.round(p.cost * pk0.n * 100) / 100) : ''}"></label></div></div>
     ${xf.length ? `<div class="grid2">${xf.map(k => `<label>${XF[k]}<input name="x_${k}" value="${esc(ex[k] || '')}" ${k === 'part_no' || k === 'serial' || k === 'batch' ? 'dir="ltr"' : ''}></label>`).join('')}</div>` : ''}
+    <div class="pkbox"><label class="tog"><input type="checkbox" id="loOn" ${lo0 ? 'checked' : ''}> بتبيعه فرط كمان (بالحبة)</label>
+      <div id="loD" class="${lo0 ? '' : 'hide'}"><div class="grid2"><label>اسم الحبة<input id="loU" value="${esc(loD.u)}" placeholder="مثلًا: سيجارة"></label><label>كم وحدة بالـ<b class="pkS">${esc(p.unit || pr.unit)}</b>؟<input id="loN" type="number" inputmode="numeric" min="2" step="1" value="${loD.n}"></label></div>
+        <label style="margin-top:10px">سعر الحبة لما تبيعها فرط<input id="loP" type="number" inputmode="decimal" step="0.01" min="0" value="${lo0 ? esc(lo0.price) : ''}" placeholder="مثلًا: 1.5"></label></div></div>
+    ${WEIGHT.includes(p.unit || pr.unit) ? '' : `<label class="tog"><input type="checkbox" id="amOn" ${p.extra && p.extra.amt ? 'checked' : ''}> بتبيعه بالمبلغ كمان (الزبون بيقول «بعشرة»)</label>`}
     <div class="grid2"><label>سعر الـ<b class="pkS">${esc(p.unit || pr.unit)}</b> عليك (التكلفة)<input name="cost" type="number" step="0.0001" min="0" required value="${esc(p.cost)}"></label><label>سعر بيع الـ<b class="pkS">${esc(p.unit || pr.unit)}</b><input name="price" type="number" step="0.01" min="0" required value="${esc(p.price)}"></label></div>
     <div class="margin" id="mg"></div>
     <div class="stkBox"><span class="lbl">كم عندك هسا؟</span>
@@ -2002,7 +2045,7 @@ function productForm(p, defCat) {
   const fromBig = () => { const c = +$('#pkC').value; if (c > 0) F.cost.value = Math.round(c / pkN() * 10000) / 10000; mg(); };
   th(); names(); stk(); mg();
   F.oninput = e => { const n = e.target.name, id = e.target.id; if (n === 'cost' || n === 'price') mg(); if (id === 'pkC') fromBig(); if (id === 'pkN') { if (+$('#pkC').value) fromBig(); stk(); mg(); } if (id === 'stB' || id === 'stS') stk(); };
-  F.onchange = e => { const id = e.target.id; if (id === 'pkOn') pkShow(); if (id === 'pkU' || e.target.name === 'unit') { names(); stk(); mg(); } };
+  F.onchange = e => { const id = e.target.id; if (id === 'pkOn') pkShow(); if (id === 'loOn') $('#loD').classList.toggle('hide', !e.target.checked); if (id === 'pkU' || e.target.name === 'unit') { names(); stk(); mg(); } };
   $('#th').onclick = e => { const b = e.target.closest('[data-ri]'); if (b) { ims = []; th(); } };
   const up = async e => {
     if (!e.target.files[0]) return; const btn = $('#psv'); btn.disabled = true; btn.textContent = 'عم نرفع الصورة…';
@@ -2042,7 +2085,9 @@ function productForm(p, defCat) {
     row.stock = +F.stock.value || 0;
     const e2 = { ...(p.extra || {}) }; xf.forEach(k => { const v = String(f.get('x_' + k) || '').trim(); if (v) e2[k] = v; else delete e2[k]; });
     if (pkOn()) { if (unitB() === row.unit) return toast(`الـ${row.unit} الكبير لازم يكون غير الـ${row.unit} اللي بتبيعه`); e2.pk = { u: unitB(), n: pkN() }; } else delete e2.pk;
-    if (xf.length || p.extra || pkOn()) row.extra = e2;
+    if ($('#loOn').checked) { const n = Math.round(+$('#loN').value || 0), pc = r2(+$('#loP').value || 0), u = $('#loU').value.trim() || 'حبة'; if (n < 2) return toast('اكتب كم حبة بالـ' + row.unit); if (pc <= 0) return toast('اكتب سعر الحبة الفرط'); e2.loose = { u, n, price: pc }; } else delete e2.loose;
+    if ($('#amOn') && $('#amOn').checked) e2.amt = true; else delete e2.amt;
+    if (xf.length || p.extra || pkOn() || e2.loose || e2.amt) row.extra = e2;
     if (row.barcode && S.prods.some(x => sameBc(x.barcode, row.barcode) && x.id !== p.id && x.shop_id === S.shop)) return toast('هاد الباركود مستعمل لصنف ثاني');
     try { if (p.id) await DB.put('products', p.id, row); else await DB.add('products', row); close(); await refresh(); showTab(true); toast(p.id ? 'انحفظ الصنف' : 'انضاف الصنف للبضاعة ✓'); if (genC && row.barcode === genC) printLabels([{ ...row, id: p.id || 'new' }]); } catch (err) { toast(err.message); }
   };
@@ -2126,7 +2171,7 @@ function rates() {
   const sig = A.orders.length + ':' + (A.orders[0] ? A.orders[0].id : '');
   if (RATE && RATE_SIG === sig) return RATE;
   const since = Date.now() - 14 * 864e5, m = {};
-  A.orders.forEach(o => { if (o.status === 'cancelled' || new Date(o.created_at).getTime() < since) return; (o.items || []).forEach(i => { m[i.product_id] = (m[i.product_id] || 0) + (+i.qty || 0); }); });
+  A.orders.forEach(o => { if (o.status === 'cancelled' || new Date(o.created_at).getTime() < since) return; (o.items || []).forEach(i => { m[i.product_id] = (m[i.product_id] || 0) + (+i.qty || 0) / (+i.pn || 1); }); });
   Object.keys(m).forEach(k => { m[k] = m[k] / 14; }); RATE = m; RATE_SIG = sig; return m;
 }
 const daysLeft = p => { const r = rates()[p.id] || 0; return r > 0 && p.stock > 0 ? Math.floor(p.stock / r) : null; };
