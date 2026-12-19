@@ -560,7 +560,17 @@ const zxingLib = () => zxingP || (zxingP = (async () => {
 })());
 function beep() { try { navigator.vibrate && navigator.vibrate(80); const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1800; g.gain.value = 0.15; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 120); } catch (e) {} }
 // كاميرا خلفية بدقة HD (كافية وسريعة)، والفوكس متواصل إذا الجهاز بيدعم
-const CAMV = { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } };
+const CAMV = { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } };
+/* زر تكبير الكاميرا (إذا الجوال بيدعم): للباركود الصغير بتبعّد الجوال شوي وبتكبّر، فبيضل الفوكس منيح */
+function camZoomBtn(st) {
+  try {
+    const t = st.getVideoTracks()[0], c = t.getCapabilities ? t.getCapabilities() : {}; if (!c.zoom || !(c.zoom.max > c.zoom.min)) return;
+    const lv = [c.zoom.min, Math.min(c.zoom.max, 2), Math.min(c.zoom.max, 3)].filter((z, i, a) => a.indexOf(z) === i); let i = 0;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost sm camZ'; b.textContent = 'تكبير ×' + Math.round(lv[1] * 10) / 10;
+    b.onclick = () => { i = (i + 1) % lv.length; t.applyConstraints({ advanced: [{ zoom: lv[i] }] }).catch(() => {}); b.textContent = i === lv.length - 1 ? 'بدون تكبير' : 'تكبير ×' + Math.round(lv[i + 1] * 10) / 10; };
+    const top = document.querySelector('#camOv .camTop'); if (top) top.insertBefore(b, top.lastElementChild);
+  } catch (e) {}
+}
 function camFocus(st) { try { const t = st && st.getVideoTracks()[0], c = t && t.getCapabilities ? t.getCapabilities() : {}; if (c.focusMode && c.focusMode.includes('continuous')) t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); } catch (e) {} }
 /* once=true: بتسكّر بعد أول كود. once=false: بتضل مفتوحة (للكاشير) */
 async function camScan(onCode, once = true) {
@@ -607,26 +617,60 @@ async function camScan(onCode, once = true) {
   }, 50);
   const v = $('#camVid');
   try {
-    if ('BarcodeDetector' in window) {
-      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'] });
-      camStream = await navigator.mediaDevices.getUserMedia({ video: CAMV });
-      if (!document.getElementById('camOv')) return stopCam();
-      camFocus(camStream);
-      v.srcObject = camStream; await v.play();
-      const tick = async () => { if (!camStream) return; try { if (v.readyState >= 2) { const r = await det.detect(v); r.forEach(x => seen(x.rawValue)); } } catch (e) {} if (camStream) camLoop = requestAnimationFrame(tick); };
-      tick();
-    } else {
+    /* القراءة: كل فريم منجرّب شكلين بالتناوب:
+       ١) الصورة كاملة  ٢) نص الصورة مكبّر ×٢ (عشان الباركود الصغير) ومايل بزاوية (عشان الباكيت اللي مش دغري).
+       الزوايا بتلف: 0، 90، ±20، ±40، ±60… فالباركود بينقرا حتى لو مايل. */
+    const native = 'BarcodeDetector' in window;
+    let det = null, rd = null, Z = null;
+    if (native) det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf', 'qr_code'] });
+    else {
       $('#camMsg').textContent = 'لحظة، عم نجهّز القارئ…';
-      const Z = await zxingLib(); if (!document.getElementById('camOv')) return;
-      // بس أنواع باركود المحلات (أسرع بكتير من كل الأنواع)، ومحاولة كل ٤٠ ملّي ثانية بدل نص ثانية
+      Z = await zxingLib(); if (!document.getElementById('camOv')) return;
       const H = new Map(), F = Z.BarcodeFormat;
       H.set(Z.DecodeHintType.POSSIBLE_FORMATS, [F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_128, F.CODE_39, F.ITF]);
-      camReader = new Z.BrowserMultiFormatReader(H, 40);
-      try { camReader.timeBetweenDecodingAttempts = 40; } catch (e) {}
-      await camReader.decodeFromConstraints({ video: CAMV }, v, res => { if (res) seen(res.getText()); });
-      camStream = v.srcObject; camFocus(camStream);
-      setMsg(msgDef);
+      H.set(Z.DecodeHintType.TRY_HARDER, true);
+      rd = new Z.MultiFormatReader(); rd.setHints(H);
     }
+    camStream = await navigator.mediaDevices.getUserMedia({ video: CAMV });
+    if (!document.getElementById('camOv')) return stopCam();
+    camFocus(camStream); camZoomBtn(camStream);
+    v.srcObject = camStream; await v.play();
+    setMsg(msgDef);
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
+    // القارئ بيتحمّل ميلان ±١٥ درجة، فالزوايا كل ٣٠ بتغطّي كل الاتجاهات، وبعدها الزوايا اللي بالنص
+    const A1 = [0, 90, 30, -30, 60, -60], A2 = [15, -15, 45, -45, 75, -75];
+    const VAR = native ? [[0.5, 0], [0.33, 0]] : [...A1.map(a => [0.5, a]), ...A1.map(a => [0.33, a]), ...A2.map(a => [0.5, a]), ...A2.map(a => [0.33, a])];
+    let fr = 0, lock = null; // lock: لما ينقرا بشكل معيّن منضل عليه كم فريم عشان التأكيد يصير بسرعة
+    const draw = (crop, ang, maxW) => {
+      const W = v.videoWidth, H = v.videoHeight, sw = W * crop, sh = H * crop, sx = (W - sw) / 2, sy = (H - sh) / 2;
+      const k = Math.min(maxW / sw, crop < 1 ? 2.5 : 1), w = sw * k, h = sh * k, r = ang * Math.PI / 180;
+      const bw = Math.abs(w * Math.cos(r)) + Math.abs(h * Math.sin(r)), bh = Math.abs(w * Math.sin(r)) + Math.abs(h * Math.cos(r));
+      cv.width = Math.round(bw); cv.height = Math.round(bh);
+      cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+      cx.save(); cx.translate(cv.width / 2, cv.height / 2); cx.rotate(r); cx.drawImage(v, sx, sy, sw, sh, -w / 2, -h / 2, w, h); cx.restore();
+    };
+    const zx = () => { try { const res = rd.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))); return res && res.getText(); } catch (e) { return null; } };
+    const tick = async () => {
+      if (!camStream) return;
+      try {
+        if (v.readyState >= 2 && v.videoWidth) {
+          const full = !lock && fr % 3 === 0, vr = lock ? lock.v : VAR[(fr - Math.floor(fr / 3) - 1) % VAR.length];
+          let got = null;
+          if (native) {
+            if (full) { const r = await det.detect(v); if (r[0]) got = r[0].rawValue; }
+            else { draw(vr[0], 0, 1280); const r = await det.detect(cv); if (r[0]) got = r[0].rawValue; }
+          } else {
+            if (full) draw(1, 0, 1280); else draw(vr[0], vr[1], 1280);
+            got = zx();
+          }
+          if (got) { seen(got); if (!full) lock = { v: vr, n: 8 }; }
+          else if (lock && --lock.n <= 0) lock = null;
+          fr++;
+        }
+      } catch (e) {}
+      if (camStream) camLoop = requestAnimationFrame(tick);
+    };
+    tick();
   } catch (e) {
     // الكاميرا ما فتحت: منخلّي الشباك مفتوح عشان يقدر يكتب الرقم بإيده
     if (camReader) { try { camReader.reset(); } catch (x) {} camReader = null; }
@@ -1630,8 +1674,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.7.2';
-const APP_LABEL = '1.6.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.7.3';
+const APP_LABEL = '1.6.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
