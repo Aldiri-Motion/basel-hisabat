@@ -35,9 +35,20 @@ window.DB = (() => {
   const queue = o => outSave([...outbox(), { ...o, at: new Date().toISOString() }]);
   let OFF = false, SYNCING = false; const LST = [];
   function status() { const st = { offline: OFF || !navigator.onLine, pending: outbox().length, syncing: SYNCING }; LST.forEach(f => { try { f(st); } catch (e) {} }); }
-  async function online(fn, offFn) {
-    if (navigator.onLine) { try { const r = await fn(); if (OFF) { OFF = false; status(); } return r; } catch (e) { if (!isNet(e)) throw e; } }
-    OFF = true; const r = offFn(); status(); return r;
+  // القراءة ما بتستنّى السيرفر أكتر من هيك: إذا النت بطيء بنفتح من النسخة اللي عالجهاز وبنكمّل نحاول من ورا
+  const TO = (p, ms) => ms ? Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timed out')), ms))]) : p;
+  let PROBE = null;
+  function probe() {
+    if (PROBE || !sb) return;
+    PROBE = setTimeout(async () => {
+      PROBE = null;
+      if (!navigator.onLine) return probe();
+      try { chk(await TO(sb.from('settings').select('id').limit(1), 8000)); OFF = false; status(); if (window.onDBOnline) window.onDBOnline(); } catch (e) { probe(); }
+    }, 8000);
+  }
+  async function online(fn, offFn, ms) {
+    if (navigator.onLine) { try { const r = await TO(fn(), ms); if (OFF) { OFF = false; status(); } return r; } catch (e) { if (!isNet(e)) throw e; } }
+    OFF = true; probe(); const r = offFn(); status(); return r;
   }
   const cMut = (t, f) => { const L = cGet(t) || []; const r = f(L); cSet(t, L); return r; };
   async function sync() {
@@ -71,7 +82,7 @@ window.DB = (() => {
     window.addEventListener('offline', () => { OFF = true; status(); });
     setInterval(() => { if (outbox().length && navigator.onLine) sync().then(n => { if (n && window.onDBSynced) window.onDBSynced(n); }); }, 30000);
     RECOVERY = /type=(recovery|invite)/.test(location.hash); // رابط نسيت كلمة السر أو دعوة مشترك جديد
-    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { global: { headers: { 'x-device-id': DEVICE } } });
+    sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseKey, { global: { headers: { 'x-device-id': DEVICE } }, auth: { lock: async (name, ms, fn) => await fn() } });
     sb.auth.onAuthStateChange(ev => { if (ev === 'PASSWORD_RECOVERY') { RECOVERY = true; if (window.render) window.render(); } });
   }
   let RECOVERY = false;
@@ -171,7 +182,7 @@ window.DB = (() => {
       const [c, a] = ORDER[t];
       if (LIVE) {
         if (outbox().length && navigator.onLine) await sync(); // ارفع اللي ناطر قبل ما نجيب جديد
-        return online(async () => { const r = chk(await sb.from(t).select('*').order(c, { ascending: a })); cSet(t, r); return r; }, () => cGet(t) || []);
+        return online(async () => { const r = chk(await sb.from(t).select('*').order(c, { ascending: a })); cSet(t, r); return r; }, () => cGet(t) || [], cGet(t) ? 8000 : 0);
       }
       return load()[t].slice().sort((x, y) => String(x[c]).localeCompare(String(y[c]), 'ar', { numeric: true }) * (a ? 1 : -1));
     },
@@ -189,7 +200,7 @@ window.DB = (() => {
       const d = load(); d[t] = d[t].filter(x => x.id !== id); save();
     },
     async settings() {
-      if (LIVE) return online(async () => { const r = chk(await sb.from('settings').select('*').limit(1).maybeSingle()) || {}; cSet('settings', r); return r; }, () => cGet('settings') || {}); // كل مشترك بيشوف إعداداته بس
+      if (LIVE) return online(async () => { const r = chk(await sb.from('settings').select('*').limit(1).maybeSingle()) || {}; cSet('settings', r); return r; }, () => cGet('settings') || {}, cGet('settings') ? 8000 : 0); // كل مشترك بيشوف إعداداته بس
       return load().settings;
     },
     async saveSettings(p) {
@@ -217,7 +228,7 @@ window.DB = (() => {
     async user() {
       if (!LIVE) return { demo: true };
       const cachedU = () => { try { const u = JSON.parse(localStorage.getItem(UK) || 'null'); return u ? { ...u, offline: true } : null; } catch (e) { return null; } };
-      try { return await window.DB._userOnline(); } catch (e) { if (isNet(e)) { OFF = true; status(); return cachedU(); } throw e; }
+      try { return await TO(window.DB._userOnline(), cachedU() ? 8000 : 0); } catch (e) { if (isNet(e)) { OFF = true; status(); probe(); return cachedU(); } throw e; }
     },
     async _userOnline() {
       const { data, error } = await sb.auth.getSession();

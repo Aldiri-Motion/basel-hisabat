@@ -1282,8 +1282,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.9';
-const APP_LABEL = '1.0.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.0';
+const APP_LABEL = '1.0.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1598,7 +1598,7 @@ function pSettings() {
     <div class="card" style="max-width:720px;margin-bottom:14px"><h2>اسم المحل</h2>
       ${S.shops.map(x => `<div class="row" style="margin-bottom:8px"><input value="${esc(x.name)}" data-shn="${esc(x.id)}" style="flex:1" aria-label="اسم المحل"></div>`).join('')}
       </div>
-    ${DB.LIVE ? '' : `<div class="card" style="max-width:720px"><h2>بدّك تبلش بأصنافك؟</h2><p class="muted">بيمسح كل الأمثلة (الأصناف والمبيعات والديون) وبيخلّي المحلين فاضيين عشان تضيف أصنافك الحقيقية.</p><button class="btn ghost" id="wipe">امسح الأمثلة وابدأ فاضي</button></div>`}`;
+    ${DB.LIVE ? '' : `<div class="card" style="max-width:720px"><h2>بدّك تبلش بأصنافك؟</h2><p class="muted">بيمسح كل الأمثلة (الأصناف والمبيعات والديون) وبيخلّي المحل فاضي عشان تضيف أصنافك الحقيقية.</p><button class="btn ghost" id="wipe">امسح الأمثلة وابدأ فاضي</button></div>`}`;
   $('#sf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); try { S.set = await DB.saveSettings(f); applyTheme(); render(); toast('انحفظت الإعدادات'); } catch (err) { toast(err.message); } };
   $('#panel').onchange = async e => { const n = e.target.closest('[data-shn]'); if (n && n.value.trim()) { await DB.put('shops', n.dataset.shn, { name: n.value.trim() }); await refresh(); render(); toast('انحفظ اسم المحل'); } };
   if ($('#wipe')) $('#wipe').onclick = async () => {
@@ -1852,12 +1852,13 @@ function netDraw() {
     : `🔄 ${syncing ? 'عم نرفع' : 'بتستنّى ترفع'} <b>${pending}</b> ${pending === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت…`;
 }
 if (DB.onStatus) DB.onStatus(st => { NET = st; netDraw(); });
+window.onDBOnline = async () => { try { const u = await DB.user(); if (!u || u.offline) return; if (u.locked || u.expired || u.notAdmin) return render(); S.acct = u.acct || S.acct; await refresh(); await loadData(); showTab(true); } catch (e) {} };
 window.onDBSynced = async n => { toast(`✅ رفعنا ${n} ${n === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت`); try { await refresh(); await loadData(); showTab(true); } catch (e) {} };
 
 /* ===================== تشغيل ===================== */
 function applyTheme() { /* لون اللوجو الأصلي للكل */ document.documentElement.style.setProperty('--c', '#981c24'); document.documentElement.style.setProperty('--c2', '#731319'); document.title = (S.set.business_name || '') + ' — الحسابات'; }
 window.render = render;
-async function refresh() { [S.set, S.shops, S.cats, S.prods] = await Promise.all([DB.settings(), DB.all('shops'), DB.all('categories'), DB.all('products')]); applyTheme(); }
+async function refresh() { [S.set, S.shops, S.cats, S.prods] = await Promise.all([DB.settings(), DB.all('shops'), DB.all('categories'), DB.all('products')]); S.shops = S.shops.slice(0, 1); /* كل اشتراك إله محل واحد */ if (S.shops[0]) S.shop = S.shops[0].id; applyTheme(); }
 (async () => {
   try { await DB.init(); try { S.shop = localStorage.getItem('shop_sel'); } catch (e) {} let u = null; try { u = await DB.user(); } catch (e) {} if (u && !u.notAdmin && !u.locked) await refresh(); render(); }
   catch (e) { document.body.innerHTML = '<div style="padding:40px;text-align:center;font:18px Tajawal,sans-serif">ما قدرنا نفتح النظام: ' + esc(e.message) + '</div>'; }
