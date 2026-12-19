@@ -235,9 +235,8 @@ async function render() {
       <label>كلمة السر${pwBox('p', 'current-password')}</label>
       <button class="btn">ادخل</button>
       <button type="button" class="linkb" id="fgt">نسيت كلمة السر؟</button>
-      <div class="lgsub"><span class="muted">ما عندك حساب؟</span><button type="button" class="btn ghost" id="lgSub">اشترك ببيّاع</button></div>
-      <button type="button" class="linkb" id="lgL" data-notr>${window.LANG === 'en' ? 'العربية' : 'English'}</button>
-      <a class="linkb" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">تواصل معنا عالواتس</a></form>`;
+      <div class="lgsub"><span class="muted">ما عندك حساب؟</span><button type="button" class="btn ghost sm" id="lgSub">اشترك ببيّاع</button></div>
+      <div class="lglinks"><button type="button" class="linkb" id="lgL" data-notr>${window.LANG === 'en' ? 'العربية' : 'English'}</button><a class="linkb" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener">تواصل معنا</a></div></form>`;
     $('#lg').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { await DB.login(f.get('e'), f.get('p')); } catch (err) { return toast('الإيميل أو كلمة السر غلط'); } try { const u2 = await DB.user(); if (u2 && !u2.notAdmin && !u2.locked) await refresh(); render(); } catch (err) { toast('صار خطأ: ' + err.message); } };
     $('#fgt').onclick = () => forgotPw($('#lg').e.value.trim());
     $('#lgL').onclick = () => window.setLang(window.LANG === 'en' ? 'ar' : 'en');
@@ -1305,8 +1304,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.4.3';
-const APP_LABEL = '1.2.6'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.4.4';
+const APP_LABEL = '1.2.7'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1719,14 +1718,12 @@ function signupForm() {
   const root = $('#root');
   root.innerHTML = `<form class="card login" id="sgf" style="max-width:460px"><div class="lbrand">${logoImg('lmark')}<div><div class="lname">${APP}</div><div class="muted" style="font-size:14px">حسابات وبضاعة المحل</div></div></div>
     <h1 style="font-size:22px">اشتراك جديد</h1>
-    <p class="muted" style="margin:0">عبّي بياناتك، وبنتواصل معك على الجوال لنجهّزلك الحساب.</p>
+    <p class="muted" style="margin:0;font-size:14px">عبّي بياناتك، وبنتواصل معك لنجهّزلك الحساب.</p>
     <label>الاسم الرباعي<input name="owner_name" required autocomplete="name"></label>
-    <label>رقم الجوال<input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="05xxxxxxxx" autocomplete="tel"></label>
-    <label>الإيميل (اختياري)<input name="email" type="email" dir="ltr" autocomplete="email"></label>
-    <label>اسم المحل<input name="business_name" required></label>
-    <label>نوع المحل<input name="business_type" list="sgT" placeholder="اختار أو اكتب"><datalist id="sgT">${TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+    <div class="grid2 keep"><label>رقم الجوال<input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="05xxxxxxxx" autocomplete="tel"></label><label>الإيميل (اختياري)<input name="email" type="email" dir="ltr" autocomplete="email"></label></div>
+    <div class="grid2 keep"><label>اسم المحل<input name="business_name" required></label><label>نوع المحل<input name="business_type" list="sgT" placeholder="اختار أو اكتب"><datalist id="sgT">${TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label></div>
     <label>نظام الاشتراك<select name="plan"><option value="شهري">اشتراك شهري</option><option value="سنوي">اشتراك سنوي</option><option value="شراء كامل">شراء كامل للنظام</option></select></label>
-    <label>ملاحظات (اختياري)<textarea name="notes" rows="2"></textarea></label>
+    <label>ملاحظات (اختياري)<input name="notes"></label>
     <button class="btn">ابعت الطلب</button>
     <button type="button" class="linkb" id="sgBack">رجوع للدخول</button></form>`;
   $('#sgBack').onclick = () => render();

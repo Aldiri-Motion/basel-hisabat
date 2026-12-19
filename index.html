@@ -396,6 +396,19 @@ table.t th{font-weight:500}
 .pri.s-out .sti-q b{color:var(--bad)}.pri.s-low .sti-q b{color:light-dark(#8a5a00,#e2c27e)}
 @media(min-width:760px){.pri{grid-template-columns:48px minmax(0,1fr) 120px auto;grid-template-areas:"i m q a"}}
 .sti-q .pri-e{color:var(--mut);font-weight:400}
+
+/* شاشة الدخول وطلب الاشتراك: على قد شاشة الجوال بدون سحب */
+.login{margin:max(3vh,12px) auto;gap:9px;padding:18px 18px 12px}
+.login .lbrand{gap:12px;margin-bottom:2px}.login .lmark{width:50px;height:50px;border-radius:12px;box-shadow:none}.login .lname{font-size:25px}
+.login h1{font-size:19px!important;margin:4px 0 0}
+.login label{font-size:13.5px}.login input,.login select,.login textarea{min-height:44px;margin-top:3px}
+.login .linkb{min-height:34px}
+.lgsub{display:flex!important;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:2px;padding-top:10px}.lgsub .btn{width:auto!important}
+.lglinks{display:flex;justify-content:center;gap:18px}
+#sgf{gap:8px}#sgf textarea{min-height:44px;height:44px}
+.grid2.keep{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+#sgf .lbrand{display:none}#sgf h1{margin-top:0}
+.lglinks a{text-decoration:none;display:inline-flex;align-items:center}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>
