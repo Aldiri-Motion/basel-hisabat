@@ -268,7 +268,7 @@ async function render() {
       ${navList().map(x => `${x.g ? `<h3>${x.g}</h3>` : '<hr>'}${x.items.map(([k, n, i]) => `<button class="nb ${S.tab === k ? 'on' : ''}" data-t="${k}">${ic(i)}<span>${n}</span></button>`).join('')}`).join('')}
       ${DB.LIVE ? `<hr><button class="nb" id="out">${ic('out')}<span>خروج</span></button>` : ''}</aside>
     <main class="main">
-      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div><button class="th-b" id="thB" aria-label="ليلي أو نهاري" title="ليلي / نهاري">${themeIcon()}</button>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
+      <div class="abar"><button class="menu-b" id="menuB" aria-label="القائمة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>${logoImg()}<div style="flex:1;min-width:0"><small class="muted bname">${esc(S.companyOnly ? 'لوحة الشركة' : S.set.business_name || '')}</small><h1 id="ptitle">${esc(TITLE[S.tab] || '')}</h1></div>${DB.LIVE || !S.companyOnly ? `<button class="th-b bell-b" id="bellB" aria-label="الإشعارات" title="الإشعارات"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bdot hide" id="bellN"></span></button>` : ''}<button class="th-b" id="thB" aria-label="ليلي أو نهاري" title="ليلي / نهاري">${themeIcon()}</button>${hasCamera() && !S.companyOnly ? '<button class="cam-b" id="camB" aria-label="امسح باركود بالكاميرا" title="امسح باركود بالكاميرا"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16 8v8"/></svg><span>امسح باركود</span></button>' : ''}</div>
       <div id="netBar" class="netbar hide"></div>
       ${DB.LIVE ? '' : '<div class="demo"><span>نسخة تجريبية: البيانات محفوظة على هاد الجهاز بس، والأرقام أمثلة.</span><button class="btn ghost sm" id="rst">رجّع الأمثلة</button></div>'}
       ${S.shops.length > 1 && !S.companyOnly && S.tab !== 'company' ? `<nav class="shops">${S.shops.map(s => `<button data-sh="${esc(s.id)}" class="${S.shop === s.id ? 'on' : ''}">${esc(s.name)}</button>`).join('')}<button data-sh="all" class="all ${S.shop === 'all' ? 'on' : ''}">المحلين مع بعض</button></nav>` : ''}
@@ -280,6 +280,7 @@ async function render() {
   const drawer = on => { side.classList.toggle('open', on); sbg.classList.toggle('open', on); document.body.style.overflow = on ? 'hidden' : ''; };
   side.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (b) { drawer(false); go(b.dataset.t); } });
   $('#menuB').onclick = () => drawer(true); sbg.onclick = () => drawer(false);
+  if ($('#bellB')) { $('#bellB').onclick = openNotifs; bellDraw(); loadNotifs(); }
   $('#thB').onclick = () => { setTheme(isDark() ? 'light' : 'dark'); $('#thB').innerHTML = themeIcon(); if (S.tab === 'settings') pSettings(); };
   if ($('#camB')) $('#camB').onclick = () => camScan(onScan); // من أي مكان: صنف معروف بيطلع كرته، جديد بيفتح فورم الإضافة والباركود معبّى
   if ($('#out')) $('#out').onclick = async () => { await DB.logout(); render(); };
@@ -1304,8 +1305,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.4.6';
-const APP_LABEL = '1.2.9'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.4.7';
+const APP_LABEL = '1.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1684,6 +1685,35 @@ function pSettings() {
   notifyCard();
   aboutCard();
 }
+/* ===== الجرس: قائمة الإشعارات ===== */
+let NOTIFS = [], NOTIF_AT = 0;
+const NSEEN_K = 'bayya3_notif_seen';
+const nSeen = () => +(lsGet(NSEEN_K) || 0);
+function bellDraw() {
+  const b = $('#bellN'); if (!b) return;
+  const n = NOTIFS.filter(x => +x.id > nSeen()).length;
+  b.textContent = n > 9 ? '9+' : n; b.classList.toggle('hide', !n);
+}
+async function loadNotifs(force) {
+  if (!force && Date.now() - NOTIF_AT < 30000) return bellDraw();
+  NOTIF_AT = Date.now();
+  try {
+    if (DB.LIVE) NOTIFS = (await DB.notifs()) || [];
+    else NOTIFS = alertsList().map((t, i) => ({ id: i + 1, title: 'تنبيه من بيّاع', body: t, created_at: new Date().toISOString() }));
+  } catch (e) {}
+  bellDraw();
+}
+async function openNotifs() {
+  const seen = nSeen(); // الجديد بيضل مميّز طول ما القائمة مفتوحة
+  const draw = () => {
+    open(`<h2 style="margin:0 0 12px">الإشعارات</h2>${NOTIFS.length ? `<div class="nlist">${NOTIFS.map(n => `<div class="nit${+n.id > seen ? ' new' : ''}"><b>${esc(n.title || '')}</b>${n.body ? `<p>${esc(n.body)}</p>` : ''}<small>${esc(fdate(n.created_at))}</small></div>`).join('')}</div>` : '<p class="muted" style="text-align:center;padding:30px 0">ما في إشعارات لسا</p>'}`, true);
+    if (NOTIFS.length) { lsSet(NSEEN_K, String(Math.max(...NOTIFS.map(x => +x.id || 0)))); bellDraw(); }
+  };
+  draw(); await loadNotifs(true); if ($('#mod') && $('.nlist, #mod p.muted')) draw();
+}
+setInterval(() => { if (!document.hidden && $('#bellB')) loadNotifs(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && $('#bellB')) loadNotifs(true); });
+
 /* ===== ليلي ونهاري ===== */
 const THEME_K = 'bayya3_theme';
 const getTheme = () => { try { const t = localStorage.getItem(THEME_K); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } };

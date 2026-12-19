@@ -415,6 +415,15 @@ table.t th{font-weight:500}
 #perC{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;overflow:visible;padding-bottom:0}
 #perC .chip{min-height:38px;padding:0 4px;font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:380px){#perC{gap:4px}#perC .chip{font-size:13px;padding:0 2px}}
+
+/* الجرس */
+.bell-b{position:relative}
+.bdot{position:absolute;top:-5px;inset-inline-end:-5px;min-width:19px;height:19px;padding:0 5px;border-radius:10px;background:var(--c);color:#fff;font:600 11.5px/19px Plex,sans-serif;text-align:center;border:2px solid var(--bg)}
+.nlist{display:grid;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+.nit{display:grid;gap:2px;padding:11px 14px;border-top:1px solid var(--line);border-inline-start:3px solid transparent}
+.nit:first-child{border-top:0}.nit.new{border-inline-start-color:var(--c);background:color-mix(in srgb,var(--soft) 55%,transparent)}
+.nit b{font-size:15px}.nit p{margin:0;color:var(--ink);font-size:14px;white-space:pre-line;line-height:1.55}.nit small{color:var(--mut);font-size:12.5px}
+@media(max-width:380px){.abar{gap:8px}.abar .th-b,.abar .cam-b{width:40px;height:40px}}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>

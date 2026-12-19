@@ -285,6 +285,7 @@ window.DB = (() => {
     // إشعارات حتى لو التطبيق مسكّر
     pushUrl: (CFG.supabaseUrl || '') + '/functions/v1/push',
     async pushKey() { const r = await fetch(this.pushUrl + '?op=key'); const j = await r.json(); if (!j.key) throw new Error('key'); return j.key; },
+    async notifs() { if (!LIVE) return null; return online(async () => { const r = chk(await sb.rpc('my_notifs', { lim: 50 })) || []; cSet('notifs', r); return r; }, () => cGet('notifs') || [], 8000); },
     async pushSave(s) { chk(await sb.rpc('push_save', { s })); },
     async pushRemove(ep) { chk(await sb.rpc('push_remove', { ep })); },
     async pushTest(ep) { const r = await fetch(this.pushUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ op: 'test', endpoint: ep }) }); return r.json(); },
