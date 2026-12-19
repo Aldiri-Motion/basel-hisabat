@@ -1282,7 +1282,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.5';
+const APP_VER = '2.2.6';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1437,39 +1437,32 @@ async function pushRefresh() { // كل ما يفتح: إذا كان مفعّل �
 }
 function notifyCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  const WHAT = 'كل عملية بتصير (بيع، إلغاء فاتورة، تحصيل دين، دين جديد، مشتريات، مدخلات ومخرجات، بضاعة وصلت أو انعدّلت)، وكمان لما صنف يخلص أو يقرّب يخلص، لما ينضاف صنف جديد، لما ينزل تحديث، وكل يوم الصبح إذا في تواريخ قرّبت تنتهي.';
-  if (appNotify()) { // جوا تطبيق بيّاع
-    const ok = window.SunmiPOS.notifyAllowed();
-    box.innerHTML = `<h2>🔔 الإشعارات</h2><p class="muted">بيوصلك إشعار من تطبيق <b>بيّاع</b> حتى لو مسكّر، على ${WHAT}</p><p class="muted">التطبيق بيشيّك كل ربع ساعة تقريبًا. العمليات اللي بتعملها إنت من هاد الجهاز ما بيوصلك عنها إشعار.</p>
-      <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${!ok ? '<button class="btn" id="nAsk">اسمح بالإشعارات</button>' : notifOff() ? '<span class="badge" style="background:#eee;color:#555">موقّفة</span><button class="btn" id="nRes">🔔 شغّل الإشعارات</button>' : '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span><button class="btn ghost" id="nStop">🔕 وقّف الإشعارات</button>'}</div>`;
-    $('#panel').appendChild(box); appRegister();
-    if ($('#nAsk')) $('#nAsk').onclick = () => { setNotifOff(false); window.SunmiPOS.askNotify(); setTimeout(() => { if (S.tab === 'settings') pSettings(); }, 4000); };
+  const head = on => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔔 الإشعارات</h2>${on}</div>`;
+  const ON = '<button class="btn ghost" id="nStop">🔕 وقّف الإشعارات</button>', OFF = '<button class="btn" id="nRes">🔔 شغّل الإشعارات</button>';
+  const wire = () => {
     if ($('#nStop')) $('#nStop').onclick = async () => { await setNotifOff(true); toast('وقّفنا الإشعارات على هاد الجهاز'); pSettings(); };
-    if ($('#nRes')) $('#nRes').onclick = async () => { await setNotifOff(false); toast('تمام ✓ الإشعارات رجعت'); pSettings(); };
-    return;
+    if ($('#nRes')) $('#nRes').onclick = async () => {
+      try { localStorage.removeItem(NOFF_K); } catch (e) {}
+      if (appNotify()) { if (!window.SunmiPOS.notifyAllowed()) { window.SunmiPOS.askNotify(); setTimeout(() => { if (S.tab === 'settings') pSettings(); }, 4000); } appRegister(); toast('تمام ✓ الإشعارات شغّالة'); pSettings(); return; }
+      if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { toast('ما سمحت بالإشعارات'); pSettings(); return; } }
+      if (canPush()) { try { await pushSubscribe(); } catch (e) {} }
+      toast('تمام ✓ الإشعارات شغّالة'); pSettings();
+    };
+  };
+  if (appNotify()) { // جوا تطبيق بيّاع
+    const on = window.SunmiPOS.notifyAllowed() && !notifOff();
+    box.innerHTML = head(on ? ON : OFF);
+    $('#panel').appendChild(box); appRegister(); wire(); return;
   }
   if (window.SunmiPOS) { // نسخة قديمة من التطبيق
-    box.innerHTML = `<h2>🔔 الإشعارات</h2><p>تطبيق بيّاع اللي على جوالك <b>نسخة قديمة وما فيها إشعارات</b>.</p><p class="muted">الإشعار بيوصلك لما تصير بيعة، أو دين، أو بضاعة تخلص… حتى لو بيّاع مسكّر. عشان يشتغل نزّل النسخة الجديدة وثبّتها فوق القديمة، وبياناتك ما بتروح.</p><a class="btn" href="https://is.gd/bayya3" style="text-decoration:none">⬇️ نزّل النسخة الجديدة من التطبيق</a>`;
+    box.innerHTML = head('<a class="btn" href="https://is.gd/bayya3" style="text-decoration:none">⬇️ نزّل النسخة الجديدة من التطبيق</a>');
     $('#panel').appendChild(box); return;
   }
-  const st = !canNotify() ? 'na' : Notification.permission, push = canPush();
-  const iosHint = isIOS() && !isStandalone() ? '<p class="muted">📱 على الآيفون: افتح بيّاع من Safari، اكبس زر المشاركة ← «إضافة للشاشة الرئيسية»، وافتحه من الأيقونة، وبعدين فعّل الإشعارات من هون.</p>' : '';
-  box.innerHTML = `<h2>🔔 الإشعارات</h2>
-    <p class="muted">${push ? 'بيوصلك إشعار على هاد الجهاز <b>حتى لو بيّاع مسكّر</b>، على ' + WHAT + ' <br>عشان يطلع باسم بيّاع مش Chrome، ثبّت تطبيق بيّاع على الجوال: <b>is.gd/bayya3</b>' : 'بيّاع بيبعتلك إشعار أول ما تفتحه إذا في بضاعة خلصت أو قرّبت تخلص أو في تحديث جديد.'}</p>
-    ${iosHint}
-    ${st === 'na' ? '<p class="muted">الإشعارات مش مدعومة على هاد الجهاز أو المتصفح. جرّب من Chrome.</p>' : st === 'denied' ? '<p style="color:var(--bad)">الإشعارات مسكّرة لبيّاع. افتحها من إعدادات المتصفح أو الجوال (الإشعارات ← بيّاع ← اسمح) وارجع لهون.</p>' : ''}
-    <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center">${st === 'default' || (st === 'granted' && notifOff()) ? (st === 'granted' ? '<span class="badge" style="background:#eee;color:#555">موقّفة</span>' : '') + '<button class="btn" id="nOn">🔔 شغّل الإشعارات</button>' : ''}<span id="nSt">${st === 'granted' && !notifOff() ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّلة ✓</span>' : ''}</span>${st === 'granted' && !notifOff() ? '<button class="btn ghost" id="nStop">🔕 وقّف الإشعارات</button>' : ''}</div>`;
-  $('#panel').appendChild(box);
-  const mark = () => { if ($('#nSt')) $('#nSt').innerHTML = `<span class="badge" style="background:#d9f3e6;color:#13623f">${PUSH_ON ? 'مفعّلة ✓ حتى لو بيّاع مسكّر' : 'مفعّلة ✓'}</span>`; };
-  const enable = async () => {
-    try { localStorage.removeItem(NOFF_K); } catch (e) {}
-    if (Notification.permission !== 'granted') { const r = await Notification.requestPermission(); if (r !== 'granted') { toast('ما سمحت بالإشعارات'); pSettings(); return false; } }
-    if (canPush()) { try { await pushSubscribe(); } catch (e) { toast('الإشعار بيوصل وإنت فاتح بيّاع بس — ما قدرنا نسجّل الجهاز هلق'); } }
-    mark(); return true;
-  };
-  if (st === 'granted' && push && !notifOff()) pushRefresh().then(mark);
-  if ($('#nStop')) $('#nStop').onclick = async () => { await setNotifOff(true); toast('وقّفنا الإشعارات على هاد الجهاز'); pSettings(); };
-  if ($('#nOn')) $('#nOn').onclick = async () => { if (await enable()) { toast('تمام ✓ الإشعارات شغّالة'); pSettings(); } };
+  const st = !canNotify() ? 'na' : Notification.permission;
+  const on = st === 'granted' && !notifOff();
+  box.innerHTML = head(st === 'na' ? '<span class="muted">مش مدعومة هون</span>' : st === 'denied' ? '<span class="muted">مسكّرة من إعدادات الجوال</span>' : on ? ON : OFF);
+  $('#panel').appendChild(box); wire();
+  if (on && canPush()) pushRefresh();
 }
 
 /* زيادة البضاعة أو تعديل عددها */
