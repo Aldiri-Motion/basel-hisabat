@@ -103,7 +103,7 @@ function forgotPw(email) {
   };
 }
 function sentStep(email) {
-  $('#root').innerHTML = `<div class="card login"><h1 style="font-size:22px">شوف إيميلك 📩</h1>
+  $('#root').innerHTML = `<div class="card login"><h1 style="font-size:22px">شوف إيميلك </h1>
     <p style="margin:0">بعتنا رابط على <b dir="ltr">${esc(email)}</b>.</p>
     <p class="muted" style="margin:0">افتح الإيميل واضغط على «Reset password». بيفتحلك النظام وبتحط كلمة سر جديدة. إذا ما لقيته شوف بالـ Spam.</p>
     <button type="button" class="linkb" id="rs">ما وصلني، ابعته كمان مرة</button>
@@ -230,13 +230,13 @@ async function render() {
   if (!u || u.notAdmin) {
     root.innerHTML = `<form class="card login" id="lg"><div class="lbrand">${logoImg('lmark')}<div><div class="lname">${APP}</div><div class="muted" style="font-size:14px">حسابات وبضاعة المحل</div></div></div><h1 style="font-size:22px">دخول</h1>
       ${u && u.notAdmin ? '<p style="color:var(--bad)">هاد الحساب مش حساب صاحب المحل</p>' : ''}
-      ${S.kicked ? '<p style="margin:0;padding:10px 12px;border-radius:12px;background:var(--soft)">🔒 حسابك انفتح على جهاز تاني، فتسكّر هون. إذا بدّك تشتغل من هاد الجهاز ادخل من جديد.</p>' : ''}
+      ${S.kicked ? '<p style="margin:0;padding:10px 12px;border-radius:12px;background:var(--soft)">حسابك انفتح على جهاز تاني، فتسكّر هون. إذا بدّك تشتغل من هاد الجهاز ادخل من جديد.</p>' : ''}
       <label>الإيميل<input name="e" type="email" required autocomplete="username"></label>
       <label>كلمة السر${pwBox('p', 'current-password')}</label>
       <button class="btn">ادخل</button>
       <button type="button" class="linkb" id="fgt">نسيت كلمة السر؟</button>
-      <button type="button" class="linkb" id="lgL" data-notr>${window.LANG === 'en' ? '🌐 العربية' : '🌐 English'}</button>
-      <a class="linkb" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">💬 تواصل معنا عالواتس</a></form>`;
+      <button type="button" class="linkb" id="lgL" data-notr>${window.LANG === 'en' ? 'العربية' : 'English'}</button>
+      <a class="linkb" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">تواصل معنا عالواتس</a></form>`;
     $('#lg').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { await DB.login(f.get('e'), f.get('p')); } catch (err) { return toast('الإيميل أو كلمة السر غلط'); } try { const u2 = await DB.user(); if (u2 && !u2.notAdmin && !u2.locked) await refresh(); render(); } catch (err) { toast('صار خطأ: ' + err.message); } };
     $('#fgt').onclick = () => forgotPw($('#lg').e.value.trim());
     $('#lgL').onclick = () => window.setLang(window.LANG === 'en' ? 'ar' : 'en');
@@ -246,7 +246,7 @@ async function render() {
   if (u && u.expired) { // الاشتراك خلص أو موقوف: البيانات محفوظة بس النظام مسكّر
     const a = u.acct || {}, msg = encodeURIComponent('مرحبا، بدي أجدّد اشتراك بيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (u.email || ''));
     root.innerHTML = `<div class="card login" style="text-align:center"><div class="lbrand" style="justify-content:center">${logoImg('lmark')}<div style="text-align:start"><div class="lname">${APP}</div><div class="muted" style="font-size:14px">${esc(a.name || '')}</div></div></div>
-      <div style="font-size:44px;line-height:1">⏳</div>
+      <div style="font-size:44px;line-height:1"></div>
       <h1 style="font-size:22px;margin:4px 0">${a.status === 'paused' ? 'الاشتراك موقوف' : 'اشتراكك ببيّاع خلص'}</h1>
       <p class="muted" style="margin:0">${a.status === 'paused' ? '' : 'خلص بتاريخ <bdi dir="ltr">' + esc(a.ends_at || '') + '</bdi>. '}كل بياناتك محفوظة (الأصناف، المبيعات، الديون) وبترجع زي ما هي أول ما تجدّد.</p>
       <a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">جدّد الاشتراك عالواتس</a>
@@ -363,7 +363,7 @@ function pClose() {
       <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="font-size:22px">جرد ${esc(where)}</h2><b>${esc(wd)}</b></div>
       <div class="kpis"><div class="card kpi big"><div class="l">مبيعات اليوم</div><div class="v">${esc(money(total))}</div><div class="s">${sales.length} فاتورة${disc ? ' · خصومات ' + esc(money(disc)) : ''}</div></div>
         <div class="card kpi"><div class="l">ربح اليوم</div><div class="v" style="color:var(--ok)">${esc(money(total - cogs))}</div><div class="s">قبل المصاريف</div></div>
-        <div class="card kpi"><div class="l">بيع كاش</div><div class="v">${esc(money(cash))}</div>${card ? `<div class="s">💳 فيزا ${esc(money(card))}</div>` : ''}</div>
+        <div class="card kpi"><div class="l">بيع كاش</div><div class="v">${esc(money(cash))}</div>${card ? `<div class="s">فيزا ${esc(money(card))}</div>` : ''}</div>
         <div class="card kpi"><div class="l">بيع دين</div><div class="v" style="color:var(--bad)">${esc(money(debt))}</div></div></div>
       <div class="cols" style="align-items:start">
         <div class="card"><h2>حساب الدرج</h2>
@@ -373,7 +373,7 @@ function pClose() {
           <div class="sum"><span>مصاريف وسحوبات</span><b class="price" style="color:var(--bad)">− ${esc(money(eOut))}</b></div>
           <div class="sum"><span>دفعات للموردين</span><b class="price" style="color:var(--bad)">− ${esc(money(sup))}</b></div>
           <div class="sum t" style="border-top:1px solid var(--line);margin-top:6px;padding-top:8px"><span>صافي الدرج اليوم</span><span class="price">${esc(money(net))}</span></div>
-          ${card ? `<div class="sum" style="margin-top:6px"><span>💳 على الفيزا (مش بالدرج، بتنزل عالبنك)</span><b class="price">${esc(money(card))}</b></div>` : ''}
+          ${card ? `<div class="sum" style="margin-top:6px"><span>على الفيزا (مش بالدرج، بتنزل عالبنك)</span><b class="price">${esc(money(card))}</b></div>` : ''}
           <div class="grid2" style="margin-top:12px"><label>الفكة بأول اليوم<input type="number" id="cfl" min="0" step="0.5" value="${esc(S.float || '')}" placeholder="0"></label><label>عدّيت بالدرج<input type="number" id="ccnt" min="0" step="0.5" value="${esc(S.counted || '')}" placeholder="اكتب المبلغ"></label></div>
           <div class="margin" id="cdiff" style="margin-top:10px"></div></div>
         <div class="card"><h2>شو انباع اليوم</h2>${IL.length ? `<div class="scroll"><table class="t"><thead><tr><th>الصنف</th><th class="n">الكمية</th><th class="n">المبلغ</th><th class="n">الربح</th><th class="n">ضايل</th></tr></thead><tbody>${IL.map(([id, v]) => `<tr><td>${esc(v.name)}</td><td class="n">${fq(v.q)}</td><td class="n">${esc(money(v.v))}</td><td class="n" style="color:var(--ok)">${esc(money(v.p))}</td><td class="n">${esc(stockOf(id))}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">ما في مبيعات بهاليوم</p>'}</div>
@@ -447,7 +447,7 @@ function pSales() {
   $('#smode').onclick = e => { const b = e.target.closest('[data-sm]'); if (b) { S.salesMode = b.dataset.sm; pSales(); } };
   (S.salesMode === 'day' ? salesDay : salesPos)();
   const L = A.orders.filter(o => o.shop_id === S.shop).slice(0, 15);
-  $('#lastS').innerHTML = L.length ? '<div class="list">' + L.map(o => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">#${esc(o.number)} · ${o.status === 'cancelled' ? '<span class="badge">ملغية</span>' : esc(o.pay_method === 'debt' ? 'دين على ' + o.customer_name : o.pay_method === 'card' ? '💳 فيزا' : o.source === 'daily' ? 'مبيعات يوم' : 'كاش')}</div><div class="s">${esc(fdate(o.created_at))} · ${o.items.length} صنف · ربح ${esc(money(o.total - o.items.reduce((a, i) => a + (+i.cost || 0) * i.qty, 0)))}</div></div><b class="price">${esc(money(o.total))}</b><div class="row" style="gap:6px"><button class="btn ghost sm" data-inv="${esc(o.id)}">تفاصيل</button>${o.status === 'cancelled' ? '' : `<button class="btn ghost sm" data-cn="${esc(o.id)}">إلغاء</button>`}</div></div>`).join('') + '</div>' : '<p class="muted">لسا ما في مبيعات</p>';
+  $('#lastS').innerHTML = L.length ? '<div class="list">' + L.map(o => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">#${esc(o.number)} · ${o.status === 'cancelled' ? '<span class="badge">ملغية</span>' : esc(o.pay_method === 'debt' ? 'دين على ' + o.customer_name : o.pay_method === 'card' ? 'فيزا' : o.source === 'daily' ? 'مبيعات يوم' : 'كاش')}</div><div class="s">${esc(fdate(o.created_at))} · ${o.items.length} صنف · ربح ${esc(money(o.total - o.items.reduce((a, i) => a + (+i.cost || 0) * i.qty, 0)))}</div></div><b class="price">${esc(money(o.total))}</b><div class="row" style="gap:6px"><button class="btn ghost sm" data-inv="${esc(o.id)}">تفاصيل</button>${o.status === 'cancelled' ? '' : `<button class="btn ghost sm" data-cn="${esc(o.id)}">إلغاء</button>`}</div></div>`).join('') + '</div>' : '<p class="muted">لسا ما في مبيعات</p>';
   $('#lastS').onclick = async e => {
     const i = e.target.closest('[data-inv]'), c = e.target.closest('[data-cn]');
     if (i) invoice(A.orders.find(x => x.id === i.dataset.inv));
@@ -485,11 +485,11 @@ function salesPos() {
   const hasCam = hasCamera();
   const custs = A.custs.filter(c => c.shop_id === S.shop);
   $('#sbody').innerHTML = `<div class="pos">
-    <div><div class="row" style="margin-bottom:10px"><input id="bc" placeholder="امسح الباركود أو اكتب اسم الصنف" autocomplete="off" style="flex:1">${hasCam ? '<button class="btn ghost" id="cam">📷 امسح بالكاميرا</button>' : ''}</div><div class="tiles" id="tiles"></div></div>
+    <div><div class="row" style="margin-bottom:10px"><input id="bc" placeholder="امسح الباركود أو اكتب اسم الصنف" autocomplete="off" style="flex:1">${hasCam ? '<button class="btn ghost" id="cam">امسح بالكاميرا</button>' : ''}</div><div class="tiles" id="tiles"></div></div>
     <div class="card ticket"><h2>الفاتورة</h2><div id="tl"></div>
       <label style="margin-top:10px">خصم<input id="disc" type="number" min="0" step="0.5" value="${S.tDisc || ''}" placeholder="0"></label>
       <div class="sum t" style="margin:10px 0"><span>المجموع</span><span class="price" id="ttot"></span></div>
-      <div class="seg" id="pm"><button data-pm="cash" class="${S.tMethod === 'cash' ? 'on' : ''}">💵 كاش</button><button data-pm="card" class="${S.tMethod === 'card' ? 'on' : ''}">💳 فيزا</button><button data-pm="debt" class="${S.tMethod === 'debt' ? 'on' : ''}">دين على زبون</button></div>
+      <div class="seg" id="pm"><button data-pm="cash" class="${S.tMethod === 'cash' ? 'on' : ''}">كاش</button><button data-pm="card" class="${S.tMethod === 'card' ? 'on' : ''}">فيزا</button><button data-pm="debt" class="${S.tMethod === 'debt' ? 'on' : ''}">دين على زبون</button></div>
       <div id="custBox" class="${S.tMethod === 'debt' ? '' : 'hide'}" style="margin-top:8px"><select id="tcust"><option value="">اختار الزبون</option>${custs.map(c => `<option value="${esc(c.id)}" ${S.tCust === c.id ? 'selected' : ''}>${esc(c.name)} (عليه ${esc(money(balance(c.id)))})</option>`).join('')}</select></div>
       <button class="btn" id="done" style="width:100%;margin-top:12px;min-height:54px;font-size:18px">أتمم البيعة</button>
       <button class="btn ghost sm" id="clr" style="width:100%;margin-top:8px">فاتورة جديدة</button></div></div>`;
@@ -628,7 +628,7 @@ const POS = () => (window.SunmiPOS && typeof window.SunmiPOS.printImage === 'fun
 function receiptImage(r) {
   const W = 384, P = 10, cv = document.createElement('canvas'); cv.width = W; cv.height = 4000;
   const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, cv.height); c.fillStyle = '#000'; c.direction = 'rtl';
-  const F = (s, w = 500) => `${w} ${s}px Tajawal, "Segoe UI", Tahoma, sans-serif`;
+  const F = (s, w = 500) => `${w} ${s}px Plex, "Segoe UI", Tahoma, sans-serif`;
   let y = 8;
   const line = () => { y += 6; c.fillRect(P, y, W - 2 * P, 2); y += 10; };
   const dash = () => { y += 4; for (let x = P; x < W - P; x += 10) c.fillRect(x, y, 6, 1.5); y += 10; };
@@ -665,7 +665,7 @@ function invoiceReceipt(o) {
 function invoice(o) {
   const msg = `فاتورة #${o.number} - ${shopName(o.shop_id)}\n` + o.items.map(i => `• ${i.name} × ${fq(i.qty)} = ${money(i.price * i.qty)}`).join('\n') + (+o.discount ? `\nخصم: ${money(o.discount)}` : '') + `\nالمجموع: ${money(o.total)}`;
   open(`<div class="inv"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:14px"><div><h2 style="font-size:22px">${esc(S.set.business_name)}</h2><div style="font-size:14px;color:#555">${esc(shopName(o.shop_id))}</div></div><div style="text-align:left;font-size:14px"><b>فاتورة #${esc(o.number)}</b><br>${esc(fdate(o.created_at))}</div></div>
-    <div style="margin-bottom:10px;font-size:15px">${esc(o.customer_name)}${o.pay_method === 'debt' ? ' · <b>على الحساب</b>' : o.pay_method === 'card' ? ' · <b>💳 مدفوعة بالفيزا</b>' : ''}${o.status === 'cancelled' ? ' · <b>ملغية</b>' : ''}</div>
+    <div style="margin-bottom:10px;font-size:15px">${esc(o.customer_name)}${o.pay_method === 'debt' ? ' · <b>على الحساب</b>' : o.pay_method === 'card' ? ' · <b>مدفوعة بالفيزا</b>' : ''}${o.status === 'cancelled' ? ' · <b>ملغية</b>' : ''}</div>
     <table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>
     ${o.items.map(i => `<tr><td>${esc(i.name)}</td><td>${fq(i.qty)} ${esc(i.unit || '')}</td><td class="n">${esc(money(i.price))}</td><td class="n">${esc(money(i.price * i.qty))}</td></tr>`).join('')}
     ${+o.discount ? `<tr><td colspan="3">خصم</td><td class="n">- ${esc(money(o.discount))}</td></tr>` : ''}
@@ -731,7 +731,7 @@ function accTable(rows, who) { // rows: {id, at, txt, debt, pay, del}
   let run = 0; asc.forEach(r => { run = r2(run + (r.debt || 0) - (r.pay || 0)); r.run = run; });
   const L = asc.reverse();
   if (!L.length) return '<p class="muted">ما في حركات لسا</p>';
-  return `<div class="acct"><div class="ah"><span>البيان</span><span>دين</span><span>دفع</span><span>${who}</span></div>${L.map(r => `<div class="ar"><span><b>${esc(r.txt)}</b><small class="muted">${esc(fdate(r.at))}</small>${r.del ? `<button class="linkb sm" data-dl="${esc(r.del)}" title="احذف هاي الحركة">🗑 احذف</button>` : ''}</span><span class="n" style="color:var(--bad)">${r.debt ? esc(money(r.debt)) : ''}</span><span class="n" style="color:var(--ok)">${r.pay ? esc(money(r.pay)) : ''}</span><span class="n"><b>${esc(money(Math.abs(r.run)))}</b>${r.run < 0 ? '<small class="muted">زيادة</small>' : ''}</span></div>`).join('')}</div>`;
+  return `<div class="acct"><div class="ah"><span>البيان</span><span>دين</span><span>دفع</span><span>${who}</span></div>${L.map(r => `<div class="ar"><span><b>${esc(r.txt)}</b><small class="muted">${esc(fdate(r.at))}</small>${r.del ? `<button class="linkb sm" data-dl="${esc(r.del)}" title="احذف هاي الحركة">احذف</button>` : ''}</span><span class="n" style="color:var(--bad)">${r.debt ? esc(money(r.debt)) : ''}</span><span class="n" style="color:var(--ok)">${r.pay ? esc(money(r.pay)) : ''}</span><span class="n"><b>${esc(money(Math.abs(r.run)))}</b>${r.run < 0 ? '<small class="muted">زيادة</small>' : ''}</span></div>`).join('')}</div>`;
 }
 function acc3(debt, pay, rem, mine) {
   return `<div class="acc3"><div><small>${mine ? 'صار عليّ' : 'صار عليه'}</small><b style="color:var(--bad)">${esc(money(debt))}</b></div><div><small>${mine ? 'دفعتله' : 'دفع'}</small><b style="color:var(--ok)">${esc(money(pay))}</b></div>
@@ -739,7 +739,7 @@ function acc3(debt, pay, rem, mine) {
 }
 function moveForm(kind, title, hint, onSave, back) {
   open(`<h2>${title}</h2><form id="af2" class="grid1"><label>المبلغ<input name="amount" type="number" inputmode="decimal" min="0.01" step="0.01" required autofocus></label><label>ملاحظة<input name="note" placeholder="اختياري: شو السبب"></label>${hint ? `<p class="muted" style="margin:0">${hint}</p>` : ''}
-    <div class="row"><button class="btn ${kind === 'payment' ? 'okb' : ''}">${kind === 'payment' ? '💵 سجّل الدفعة' : '➕ سجّل الدين'}</button><button type="button" class="btn ghost" id="afBack">رجوع</button></div></form>`, true);
+    <div class="row"><button class="btn ${kind === 'payment' ? 'okb' : ''}">${kind === 'payment' ? 'سجّل الدفعة' : 'سجّل الدين'}</button><button type="button" class="btn ghost" id="afBack">رجوع</button></div></form>`, true);
   $('#afBack').onclick = back;
   $('#af2').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), bt = e.target.querySelector('.btn'); bt.disabled = true; try { await onSave(r2(f.amount), f.note.trim()); } catch (err) { bt.disabled = false; toast(err.message); } };
 }
@@ -749,18 +749,18 @@ function custSheet(id) {
   const debt = r2(L.filter(l => l.kind === 'debt').reduce((s, l) => s + +l.amount, 0)), pay = r2(L.filter(l => l.kind === 'payment').reduce((s, l) => s + +l.amount, 0)), rem = r2(debt - pay);
   const remind = `مرحبا ${c.name}، حابين نذكرك إنه الباقي عليك عندنا ${money(rem)}. يعطيك العافية`;
   const rows = L.map(l => ({ id: l.id, at: l.created_at, txt: (l.kind === 'debt' ? 'دين' : 'دفعة') + (l.note && !['دين', 'دفعة'].includes(l.note) ? ' · ' + l.note : ''), debt: l.kind === 'debt' ? +l.amount : 0, pay: l.kind === 'payment' ? +l.amount : 0, del: /^(فاتورة #|شيك)/.test(l.note || '') ? '' : l.id }));
-  open(`<div class="accH"><div><h2 style="font-size:22px;margin:0">${esc(c.name)}</h2><p class="muted" style="margin:2px 0 0">${esc(c.phone || '')}</p></div><button class="btn ghost sm delb" id="cuDel">🗑 حذف الزبون</button></div>
+  open(`<div class="accH"><div><h2 style="font-size:22px;margin:0">${esc(c.name)}</h2><p class="muted" style="margin:2px 0 0">${esc(c.phone || '')}</p></div><button class="btn ghost sm delb" id="cuDel">حذف الزبون</button></div>
     ${acc3(debt, pay, rem, false)}
-    <div class="accb"><button class="btn" id="aDebt">➕ دين جديد عليه</button><button class="btn okb" id="aPay">💵 دفع</button></div>
-    <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">🏦 دفع بشيك</button>
+    <div class="accb"><button class="btn" id="aDebt">دين جديد عليه</button><button class="btn okb" id="aPay">دفع</button></div>
+    <button class="btn ghost" id="cuChq" style="width:100%;margin-bottom:8px">دفع بشيك</button>
     ${c.phone && rem > 0 ? `<a class="btn ghost" style="width:100%;margin-bottom:12px" target="_blank" rel="noopener" href="${esc(waLink(c.phone, remind))}">ذكّره بالباقي عالواتس</a>` : ''}
     <h3 style="font-size:16px;margin:10px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليه')}`, true);
   const save = kind => async (amount, note) => { await DB.add('ledger', { customer_id: id, kind, amount, note: note || (kind === 'payment' ? 'دفعة' : 'دين') }); await loadData(); custSheet(id); if (S.tab === 'debts') pDebts(); toast(kind === 'payment' ? 'انسجلت الدفعة ✓' : 'انسجل الدين ✓'); };
-  $('#aDebt').onclick = () => moveForm('debt', `➕ دين جديد على ${esc(c.name)}`, `الباقي عليه هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => custSheet(id));
-  $('#aPay').onclick = () => moveForm('payment', `💵 ${esc(c.name)} دفع`, rem > 0 ? `الباقي عليه: <b>${esc(money(rem))}</b>` : '⚠️ ما عليه إشي هلق. إذا بدك تسجّل دين عليه اكبس «رجوع» واختار «دين جديد».', save('payment'), () => custSheet(id));
+  $('#aDebt').onclick = () => moveForm('debt', `دين جديد على ${esc(c.name)}`, `الباقي عليه هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => custSheet(id));
+  $('#aPay').onclick = () => moveForm('payment', `${esc(c.name)} دفع`, rem > 0 ? `الباقي عليه: <b>${esc(money(rem))}</b>` : 'ما عليه إشي هلق. إذا بدك تسجّل دين عليه اكبس «رجوع» واختار «دين جديد».', save('payment'), () => custSheet(id));
   $('#cuChq').onclick = () => chequeForm({ dir: 'in', customer_id: id });
   $('#cuDel').onclick = async () => {
-    const warn = rem > 0 ? `⚠️ لسا عليه ${money(rem)}، وهاد الدين رح ينمسح معه.` : rem < 0 ? `⚠️ إله عندك ${money(-rem)}.` : '';
+    const warn = rem > 0 ? `لسا عليه ${money(rem)}، وهاد الدين رح ينمسح معه.` : rem < 0 ? `إله عندك ${money(-rem)}.` : '';
     if (!await ask(`تحذف الزبون «${c.name}» وكل حركاته؟ ${warn} الفواتير القديمة بتضل بالمبيعات.`, 'احذف الزبون')) return;
     try { await DB.del('customers', id); await loadData(); close(); if (S.tab === 'debts') pDebts(); toast('انحذف الزبون ✓'); } catch (err) { toast(err.message); }
   };
@@ -801,15 +801,15 @@ function credSheet(id) {
   ];
   const debt = r2(rows.reduce((s, r) => s + r.debt, 0)), pay = r2(rows.reduce((s, r) => s + r.pay, 0)), rem = r2(debt - pay);
   const chq = A.cheques.filter(q => q.creditor_id === c.id);
-  open(`<div class="accH"><div><h2 style="font-size:22px;margin:0">${esc(c.name)}</h2><p class="muted" style="margin:2px 0 0">${esc(c.phone || '')}${c.note ? ' · ' + esc(c.note) : ''}</p></div>${c.virtual ? '' : '<button class="btn ghost sm delb" id="crDel">🗑 حذف التاجر</button>'}</div>
+  open(`<div class="accH"><div><h2 style="font-size:22px;margin:0">${esc(c.name)}</h2><p class="muted" style="margin:2px 0 0">${esc(c.phone || '')}${c.note ? ' · ' + esc(c.note) : ''}</p></div>${c.virtual ? '' : '<button class="btn ghost sm delb" id="crDel">حذف التاجر</button>'}</div>
     ${acc3(debt, pay, rem, true)}
-    <div class="accb"><button class="btn" id="aDebt">➕ دين جديد عليّ</button><button class="btn okb" id="aPay">💵 دفعتله</button></div>
-    <button class="btn ghost" id="crChq" style="width:100%;margin-bottom:8px">🏦 دفعتله بشيك</button>
+    <div class="accb"><button class="btn" id="aDebt">دين جديد عليّ</button><button class="btn okb" id="aPay">دفعتله</button></div>
+    <button class="btn ghost" id="crChq" style="width:100%;margin-bottom:8px">دفعتله بشيك</button>
     ${chq.length ? `<h3 style="font-size:16px;margin:10px 0 4px">الشيكات</h3>${chq.map(q => chequeRow(q)).join('')}` : ''}
     <h3 style="font-size:16px;margin:12px 0 6px">الحركات</h3>${accTable(rows, 'ضل عليّ')}`, true);
   const save = kind => async (amount, note) => { c = await realCred(c); await DB.add('cred_ledger', { creditor_id: c.id, kind, amount, note: note || (kind === 'payment' ? 'دفعة كاش' : 'دين') }); await loadData(); credSheet(c.id); if (S.tab === 'creds') pCreds(); toast(kind === 'payment' ? 'انسجلت الدفعة ✓' : 'انسجل الدين ✓'); };
-  $('#aDebt').onclick = () => moveForm('debt', `➕ دين جديد عليّ لـ ${esc(c.name)}`, `الباقي عليّ هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => credSheet(c.id));
-  $('#aPay').onclick = () => moveForm('payment', `💵 دفعت لـ ${esc(c.name)}`, rem > 0 ? `الباقي عليّ: <b>${esc(money(rem))}</b>` : '⚠️ ما عليك إشي إله هلق.', save('payment'), () => credSheet(c.id));
+  $('#aDebt').onclick = () => moveForm('debt', `دين جديد عليّ لـ ${esc(c.name)}`, `الباقي عليّ هلق: ${esc(money(Math.max(0, rem)))}`, save('debt'), () => credSheet(c.id));
+  $('#aPay').onclick = () => moveForm('payment', `دفعت لـ ${esc(c.name)}`, rem > 0 ? `الباقي عليّ: <b>${esc(money(rem))}</b>` : 'ما عليك إشي إله هلق.', save('payment'), () => credSheet(c.id));
   $('#crChq').onclick = async () => { c = await realCred(c); chequeForm({ dir: 'out', creditor_id: c.id }); };
   if ($('#crDel')) $('#crDel').onclick = async () => { if (!await ask('تحذف «' + c.name + '» وكل حركاته؟', 'احذف')) return; await DB.del('creditors', c.id); await loadData(); close(); pCreds(); toast('انحذف'); };
   $('#mod').onclick = async e => { const b = e.target.closest('[data-dl]'); if (!b) return; const l = A.cledger.find(x => x.id === b.dataset.dl); if (!l || !await ask(`تحذف ${l.kind === 'debt' ? 'الدين' : 'الدفعة'} (${money(l.amount)})؟`, 'احذف')) return; await DB.del('cred_ledger', l.id); await loadData(); credSheet(c.id); if (S.tab === 'creds') pCreds(); toast('انحذفت ✓'); };
@@ -823,10 +823,10 @@ const dueTxt = q => { const d = daysTo(q.due_date); return q.status !== 'pending
 const chqParty = q => q.customer_id ? ((A.custs.find(x => x.id === q.customer_id) || {}).name || q.party) : q.creditor_id ? ((A.creds.find(x => x.id === q.creditor_id) || {}).name || q.party) : q.party;
 function chequeRow(q) {
   const [st, bg, fg] = CHQ_ST[q.status];
-  return `<div class="it chq" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${q.dir === 'in' ? '⬇️ من' : '⬆️ لـ'} ${esc(chqParty(q) || '—')} <span class="badge" style="background:${bg};color:${fg}">${st}</span></div>
+  return `<div class="it chq" style="grid-template-columns:minmax(0,1fr) auto"><div><div class="t">${q.dir === 'in' ? 'من' : 'لـ'} ${esc(chqParty(q) || '—')} <span class="badge" style="background:${bg};color:${fg}">${st}</span></div>
     <div class="s">${q.number ? 'رقم ' + esc(q.number) + ' · ' : ''}${q.bank ? esc(q.bank) + ' · ' : ''}بيستحق ${dueTxt(q)}${q.note ? ' · ' + esc(q.note) : ''}</div>
     ${(q.images || []).some(Boolean) ? `<div class="row" style="gap:6px;margin-top:8px">${(q.images || []).map((u, i) => u ? `<img src="${esc(u)}" alt="${i ? 'ورا' : 'قدام'}" class="qth" data-img="${esc(u)}">` : '').join('')}</div>` : ''}
-    ${q.status === 'pending' ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-cq="${esc(q.id)}" data-a="cleared">✓ انصرف</button><button class="btn sm ghost" data-cq="${esc(q.id)}" data-a="bounced">⛔ رجع</button><button class="btn sm ghost" data-cq="${esc(q.id)}" data-a="cancelled">إلغاء</button></div>` : ''}</div>
+    ${q.status === 'pending' ? `<div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-cq="${esc(q.id)}" data-a="cleared">✓ انصرف</button><button class="btn sm ghost" data-cq="${esc(q.id)}" data-a="bounced">رجع</button><button class="btn sm ghost" data-cq="${esc(q.id)}" data-a="cancelled">إلغاء</button></div>` : ''}</div>
     <b class="price" style="color:${q.dir === 'in' ? 'var(--ok)' : 'var(--bad)'}">${esc(money(q.amount))}</b></div>`;
 }
 function bindChequeRows(root, after) {
@@ -852,10 +852,10 @@ function chequeForm(pre = {}) {
   const dir = pre.dir || chqDir;
   const cus = A.custs.filter(c => c.shop_id === S.shop), crs = A.creds.filter(c => c.shop_id === S.shop);
   const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-  open(`<h2>🏦 شيك جديد</h2><form id="qf" class="grid1">
-    <div class="seg" id="qdir" style="grid-template-columns:1fr 1fr"><button type="button" data-d="in" class="${dir === 'in' ? 'on' : ''}">⬇️ إلي (من زبون)</button><button type="button" data-d="out" class="${dir === 'out' ? 'on' : ''}">⬆️ عليّ (لدائن)</button></div>
-    <div class="qph"><b>📷 صور الشيك</b><p class="muted" style="margin:2px 0 8px">صوّر الوجه الأمامي وبنقرأ منه الرقم والبنك والتاريخ والمبلغ لحالنا. تأكد منهم قبل ما تحفظ.</p>
-      <div class="grid2"><label class="qshot" id="qsF"><input type="file" accept="image/*" capture="environment" id="qF" hidden><span>📷 من قدام</span></label><label class="qshot" id="qsB"><input type="file" accept="image/*" capture="environment" id="qB" hidden><span>📷 من ورا</span></label></div>
+  open(`<h2>شيك جديد</h2><form id="qf" class="grid1">
+    <div class="seg" id="qdir" style="grid-template-columns:1fr 1fr"><button type="button" data-d="in" class="${dir === 'in' ? 'on' : ''}">إلي (من زبون)</button><button type="button" data-d="out" class="${dir === 'out' ? 'on' : ''}">عليّ (لدائن)</button></div>
+    <div class="qph"><b>صور الشيك</b><p class="muted" style="margin:2px 0 8px">صوّر الوجه الأمامي وبنقرأ منه الرقم والبنك والتاريخ والمبلغ لحالنا. تأكد منهم قبل ما تحفظ.</p>
+      <div class="grid2"><label class="qshot" id="qsF"><input type="file" accept="image/*" capture="environment" id="qF" hidden><span>من قدام</span></label><label class="qshot" id="qsB"><input type="file" accept="image/*" capture="environment" id="qB" hidden><span>من ورا</span></label></div>
       <div class="muted" id="qOcr" style="margin-top:6px"></div></div>
     <label id="qwho"></label>
     <div class="grid2"><label>المبلغ<input name="amount" type="number" min="0.1" step="0.01" required></label><label>تاريخ الاستحقاق<input name="due_date" type="date" required value="${in7}"></label></div>
@@ -876,8 +876,8 @@ function chequeForm(pre = {}) {
       if (who && sel && !sel.value) { const hit = nameMatch(who, d === 'in' ? cus : crs); if (hit) { sel.value = hit.id; sel.dispatchEvent(new Event('change')); got.push('الاسم (' + hit.name + ')'); } else if (fill('party', who)) got.push('الاسم'); }
       if (r.extra) fill('note', r.extra);
       if (!$('#qf [name=due_date]').value) { $('#qf [name=due_date]').value = in7; $('#qf [name=due_date]').dispatchEvent(new Event('change')); }
-      $('#qOcr').innerHTML = got.length ? `✅ ${r.ai ? '🤖 ' : ''}قرأنا: <b>${got.join('، ')}</b> — تأكد منهم (معلّمين بالأصفر)` : '⚠️ ما قدرنا نقرأ الشيك منيح. عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.';
-    }).catch(() => { $('#qOcr').textContent = '⚠️ ما قدرنا نقرأ الشيك هلق (بدّه نت). عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.'; });
+      $('#qOcr').innerHTML = got.length ? `${r.ai ? '' : ''}قرأنا: <b>${got.join('، ')}</b> — تأكد منهم (معلّمين بالأصفر)` : 'ما قدرنا نقرأ الشيك منيح. عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.';
+    }).catch(() => { $('#qOcr').textContent = 'ما قدرنا نقرأ الشيك هلق (بدّه نت). عبّي المعلومات بإيدك، والصورة بتنحفظ مع الشيك.'; });
   };
   $('#qF').onchange = shot('F'); $('#qB').onchange = shot('B');
   const who = () => {
@@ -894,7 +894,7 @@ function chequeForm(pre = {}) {
     const id = f.who || null, L = d === 'in' ? cus : crs, nm = id ? (L.find(x => x.id === id) || {}).name : f.party.trim();
     const row = { shop_id: S.shop, dir: d, customer_id: d === 'in' ? id : null, creditor_id: d === 'out' ? id : null, party: nm || '', amount: r2(f.amount), number: f.number.trim(), bank: f.bank.trim(), due_date: f.due_date, status: 'pending', note: f.note.trim() };
     try {
-      if (shots.F || shots.B) { $('#qOcr').textContent = '⏳ عم نرفع الصور…'; row.images = [shots.F ? await DB.upload(shots.F) : '', shots.B ? await DB.upload(shots.B) : '']; }
+      if (shots.F || shots.B) { $('#qOcr').textContent = 'عم نرفع الصور…'; row.images = [shots.F ? await DB.upload(shots.F) : '', shots.B ? await DB.upload(shots.B) : '']; }
       await DB.add('cheques', row);
       const note = 'شيك' + (row.number ? ' رقم ' + row.number : '') + (row.bank ? ' · ' + row.bank : '') + ' · بيستحق ' + row.due_date;
       if (row.customer_id) await DB.add('ledger', { customer_id: row.customer_id, kind: 'payment', amount: row.amount, note });
@@ -913,7 +913,7 @@ function pCheques() {
       <div class="card kpi"><div class="l">شيكات عليك (لسا ما انصرفت)</div><div class="v" style="color:var(--bad)">${esc(money(pout.reduce((s, q) => s + +q.amount, 0)))}</div><div class="s">${pout.length} شيك</div></div>
       <div class="card kpi big"><div class="l">بتستحق خلال أسبوع</div><div class="v">${soon.length}</div><div class="s">${esc(money(soon.filter(q => q.dir === 'in').reduce((s, q) => s + +q.amount, 0)))} إلك · ${esc(money(soon.filter(q => q.dir === 'out').reduce((s, q) => s + +q.amount, 0)))} عليك</div></div></div>
     <div class="stbar"><div class="stact"><button class="btn" id="qNew">+ شيك جديد</button></div>
-      <div class="stF" id="qD" style="grid-template-columns:1fr 1fr"><button class="${chqDir === 'in' ? 'on' : ''}" data-d="in">⬇️ إلي <b>${pin.length}</b></button><button class="${chqDir === 'out' ? 'on' : ''}" data-d="out">⬆️ عليّ <b>${pout.length}</b></button></div>
+      <div class="stF" id="qD" style="grid-template-columns:1fr 1fr"><button class="${chqDir === 'in' ? 'on' : ''}" data-d="in">إلي <b>${pin.length}</b></button><button class="${chqDir === 'out' ? 'on' : ''}" data-d="out">عليّ <b>${pout.length}</b></button></div>
       <div class="stF" id="qS" style="grid-template-columns:repeat(4,1fr)">${[['pending', 'بالانتظار'], ['cleared', 'انصرف'], ['bounced', 'رجع'], ['all', 'الكل']].map(([k, n]) => `<button class="${chqSt === k ? 'on' : ''}" data-s="${k}">${n}</button>`).join('')}</div></div>
     <div class="list" id="qL">${L.length ? L.map(chequeRow).join('') : `<div class="empty">ما في شيكات ${chqDir === 'in' ? 'إلك' : 'عليك'} هون.</div>`}</div>`;
   $('#qNew').onclick = () => chequeForm({ dir: chqDir });
@@ -938,7 +938,7 @@ function datePick(inp) {
   inp.type = 'hidden';
   const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dpBtn';
   inp.after(btn);
-  const show = () => { btn.innerHTML = `📅 <b>${esc(dNice(inp.value))}</b>${inp.value ? `<small>${dueWords(inp.value)}</small>` : ''}`; btn.classList.toggle('ocr', inp.classList.contains('ocr')); };
+  const show = () => { btn.innerHTML = `<b>${esc(dNice(inp.value))}</b>${inp.value ? `<small>${dueWords(inp.value)}</small>` : ''}`; btn.classList.toggle('ocr', inp.classList.contains('ocr')); };
   inp.addEventListener('change', show); show();
   btn.onclick = () => dateSheet(inp.value || today(), v => { inp.value = v; inp.classList.remove('ocr'); show(); });
 }
@@ -1007,14 +1007,14 @@ const BANK_AR = s => { if (!s) return ''; for (const [re, n] of CHQ_BANKS) if (r
 async function readCheque(front, back, onMsg) {
   if (DB.LIVE && DB.readChequeAI) {
     try {
-      onMsg('🤖 عم نقرأ الشيك بالذكاء الاصطناعي…');
+      onMsg('عم نقرأ الشيك بالذكاء الاصطناعي…');
       const a = await DB.readChequeAI(await smallPic(front), back ? await smallPic(back) : null) || {};
       const amt = +String(a.amount == null ? '' : a.amount).replace(/[^\d.]/g, '');
       const dd = a.due_date && /^\d{4}-\d{2}-\d{2}$/.test(a.due_date) ? a.due_date : (parseHandDate(a.due_date || '') || '');
       return { ai: true, number: String(a.number || '').replace(/\D/g, ''), bank: BANK_AR(a.bank), amount: amt > 0 ? amt : '', due_date: dd, drawer: a.drawer || '', payee: a.payee || '', extra: [a.branch && 'فرع ' + a.branch, a.account && 'حساب ' + a.account, a.currency && a.currency !== 'ILS' && 'العملة: ' + a.currency, a.notes].filter(Boolean).join(' · ') };
     } catch (e) { if (!/no_key/.test(e.message)) console.warn('AI cheque', e.message); }
   }
-  onMsg('⏳ عم نقرأ الشيك… (أول مرة بتاخد شوي)');
+  onMsg('عم نقرأ الشيك… (أول مرة بتاخد شوي)');
   const w = await ocrLib();
   const { data } = await w.recognize(front);
   return parseCheque(data.text);
@@ -1078,11 +1078,11 @@ function pStock() {
     <div class="stbar">
       <div class="stact">
         <button class="btn" id="stAdd">+ صنف جديد</button>
-        <button class="btn ghost" id="stScan">📷 امسح باركود</button>
+        <button class="btn ghost" id="stScan">امسح باركود</button>
         <button class="btn ghost" id="stSend">ابعتها عالواتس</button>
       </div>
       <div class="stfind">
-        <input id="stQ" type="search" placeholder="🔍 دوّر على صنف بالاسم أو الباركود" value="${esc(stockQ)}">
+        <input id="stQ" type="search" placeholder="دوّر على صنف بالاسم أو الباركود" value="${esc(stockQ)}">
         <div class="stF" id="stF">
           <button class="${stockF === 'all' ? 'on' : ''}" data-sf="all">الكل <b>${cnt.all}</b></button>
           <button class="${stockF === 'low' ? 'on' : ''}" data-sf="low">قرّب يخلص <b>${cnt.low}</b></button>
@@ -1092,9 +1092,9 @@ function pStock() {
     </div>
     <div class="card"><div class="scroll"><table class="t" id="stT"></table></div></div>
     <div class="card" style="margin-top:12px;font-size:15px;line-height:1.9"><b>كيف بتتحرك البضاعة؟</b><br>
-      ➖ كل إشي بينباع (من الكاشير، من «سجّل شو بعت اليوم»، أو من الواتس) بينقص منها لحاله.<br>
-      ➕ لما توصلك بضاعة اضغط «+ وصل» جنب الصنف، أو سجّل فاتورة من «المشتريات».<br>
-      ✏️ إذا عدّيت البضاعة بالمحل ولقيت الرقم غير، اضغط «عدّل» وحط الرقم الصح.<br>
+      كل إشي بينباع (من الكاشير، من «سجّل شو بعت اليوم»، أو من الواتس) بينقص منها لحاله.<br>
+      لما توصلك بضاعة اضغط «+ وصل» جنب الصنف، أو سجّل فاتورة من «المشتريات».<br>
+      إذا عدّيت البضاعة بالمحل ولقيت الرقم غير، اضغط «عدّل» وحط الرقم الصح.<br>
       «قرّب يخلص» يعني ضايل ٥ أو أقل.</div>`;
   const draw = () => {
     const q = stockQ.trim();
@@ -1116,7 +1116,7 @@ function pStock() {
   $('#stSend').onclick = () => {
     if (!S.set.whatsapp) return toast('حط رقم الواتساب بالإعدادات');
     const L = all.slice().sort((x, y) => x.stock - y.stock);
-    const t = `المخزون - ${S.shop === 'all' ? 'المحلين' : shopName(S.shop)}\n\n` + L.map(p => `${state(p) === 'ok' ? '•' : '⚠️'} ${p.name}: ${fq(p.stock)} ${p.unit || ''}`).join('\n') + `\n\nقيمة البضاعة: ${money(costV)}`;
+    const t = `المخزون - ${S.shop === 'all' ? 'المحلين' : shopName(S.shop)}\n\n` + L.map(p => `${state(p) === 'ok' ? '•' : ''} ${p.name}: ${fq(p.stock)} ${p.unit || ''}`).join('\n') + `\n\nقيمة البضاعة: ${money(costV)}`;
     const a2 = document.createElement('a'); a2.href = waLink(S.set.whatsapp, t); a2.target = '_blank'; a2.rel = 'noopener'; document.body.appendChild(a2); a2.click(); a2.remove();
   };
 }
@@ -1156,7 +1156,7 @@ function onScan(code) {
 }
 function scanCard(p) {
   open(`<div style="display:flex;gap:12px;align-items:center;margin-top:6px"><img src="${esc(img(p))}" alt="" style="width:76px;height:76px;border-radius:14px;object-fit:cover;background:var(--soft);flex:none"><div><h2 style="font-size:20px;margin:0 0 4px">${esc(p.name)}</h2><div class="muted">سعر البيع <b>${esc(money(p.price))}</b> · عندك <b>${esc(fq(p.stock))} ${esc(p.unit || '')}</b></div></div></div>
-    <div class="grid2" style="margin-top:16px"><button class="btn" id="scSell" style="min-height:52px">🛒 بيع</button><button class="btn ghost" id="scIn" style="min-height:52px">+ وصل</button><button class="btn ghost" id="scFix">عدّل العدد</button><button class="btn ghost" id="scEd">تعديل الصنف</button></div>`);
+    <div class="grid2" style="margin-top:16px"><button class="btn" id="scSell" style="min-height:52px">بيع</button><button class="btn ghost" id="scIn" style="min-height:52px">+ وصل</button><button class="btn ghost" id="scFix">عدّل العدد</button><button class="btn ghost" id="scEd">تعديل الصنف</button></div>`);
   $('#scSell').onclick = () => { close(); S.salesMode = 'pos'; if (S.shop === 'all') S.shop = p.shop_id; go('sales'); setTimeout(() => { if ($('#bc')) { $('#bc').value = p.barcode; $('#bc').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); } }, 80); };
   $('#scIn').onclick = () => { close(); stockMove(p.id, 'add'); };
   $('#scFix').onclick = () => { close(); stockMove(p.id, 'set'); };
@@ -1177,16 +1177,16 @@ function alertsBar() {
   const month = 30 * 864e5;
   const old = A.custs.filter(c => inShop(c.shop_id) && balance(c.id) > 0 && !A.ledger.some(l => l.customer_id === c.id && Date.now() - new Date(l.created_at) < month));
   const it = [];
-  if (out) it.push(['bad', '⛔', `${out} صنف خلص`, 'stock']);
-  if (low) it.push(['warn', '⚠️', `${low} صنف قرّب يخلص`, 'stock']);
-  if (expired) it.push(['bad', '📅', `${expired} صنف انتهى تاريخه`, 'products']);
-  if (exp.length - expired) it.push(['warn', '📅', `${exp.length - expired} صنف بينتهي خلال شهر`, 'products']);
-  if (old.length) it.push(['warn', '💸', `${old.length} زبون عليه دين من أكتر من شهر`, 'debts']);
+  if (out) it.push(['bad', '', `${out} صنف خلص`, 'stock']);
+  if (low) it.push(['warn', '', `${low} صنف قرّب يخلص`, 'stock']);
+  if (expired) it.push(['bad', '', `${expired} صنف انتهى تاريخه`, 'products']);
+  if (exp.length - expired) it.push(['warn', '', `${exp.length - expired} صنف بينتهي خلال شهر`, 'products']);
+  if (old.length) it.push(['warn', '', `${old.length} زبون عليه دين من أكتر من شهر`, 'debts']);
   const qs = A.cheques.filter(q => inShop(q.shop_id) && q.status === 'pending' && daysTo(q.due_date) <= 3);
   const qLate = qs.filter(q => daysTo(q.due_date) < 0).length;
-  if (qLate) it.push(['bad', '🏦', `${qLate} شيك تاريخه فات ولسا ما انصرف`, 'checks']);
-  if (qs.length - qLate) it.push(['warn', '🏦', `${qs.length - qLate} شيك بيستحق خلال ٣ أيام`, 'checks']);
-  if (!it.length) return `<div class="alerts"><span class="al ok">✅ كل إشي تمام: ما في تنبيهات</span></div>`;
+  if (qLate) it.push(['bad', '', `${qLate} شيك تاريخه فات ولسا ما انصرف`, 'checks']);
+  if (qs.length - qLate) it.push(['warn', '', `${qs.length - qLate} شيك بيستحق خلال ٣ أيام`, 'checks']);
+  if (!it.length) return `<div class="alerts"><span class="al ok">كل إشي تمام: ما في تنبيهات</span></div>`;
   return `<div class="alerts">${it.map(([t, i, x, g]) => `<button class="al ${t}" data-gt="${g}">${i} ${esc(x)}</button>`).join('')}</div>`;
 }
 
@@ -1237,13 +1237,13 @@ function pReports() {
       </div></div>
     <div class="cols" style="align-items:start;margin-bottom:12px">
       <div class="card"><h2>طرق الدفع</h2>
-        ${[['cash', '💵 كاش'], ['card', '💳 فيزا'], ['debt', '🧾 دين']].map(([k, l]) => `<div class="sum"><span>${l}</span><b class="price">${esc(money(pm[k] || 0))}</b></div><div class="bar"><i style="width:${tot ? (pm[k] || 0) / tot * 100 : 0}%"></i></div>`).join('')}</div>
+        ${[['cash', 'كاش'], ['card', 'فيزا'], ['debt', 'دين']].map(([k, l]) => `<div class="sum"><span>${l}</span><b class="price">${esc(money(pm[k] || 0))}</b></div><div class="bar"><i style="width:${tot ? (pm[k] || 0) / tot * 100 : 0}%"></i></div>`).join('')}</div>
       <div class="card"><h2>أكتر ساعات بتبيع فيها</h2>${sales.length ? `<p class="muted" style="margin:0 0 8px">أقوى ساعة: <b>${best}:00 – ${best + 1}:00</b></p>` : ''}
         <div class="chart" style="height:120px">${hs.map(x => `<div title="${x.h}:00"><i style="height:${x.v / mx * 100}%"></i></div>`).join('')}</div>
         <div class="xl">${hs.map((x, i) => `<span>${i % 3 ? '' : x.h}</span>`).join('')}</div></div>
     </div>
     <div class="card"><div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px"><h2 style="margin:0">مبيعات وربح كل صنف</h2>
-      <div class="row" style="gap:8px"><div class="seg" id="rsort" style="grid-template-columns:repeat(3,auto);display:grid;min-width:0"><button data-rs="profit" class="${repSort === 'profit' ? 'on' : ''}">الأربح</button><button data-rs="rev" class="${repSort === 'rev' ? 'on' : ''}">الأكتر مبيعًا</button><button data-rs="qty" class="${repSort === 'qty' ? 'on' : ''}">الكمية</button></div><button class="btn ghost sm" id="rx">⬇️ Excel</button></div></div>
+      <div class="row" style="gap:8px"><div class="seg" id="rsort" style="grid-template-columns:repeat(3,auto);display:grid;min-width:0"><button data-rs="profit" class="${repSort === 'profit' ? 'on' : ''}">الأربح</button><button data-rs="rev" class="${repSort === 'rev' ? 'on' : ''}">الأكتر مبيعًا</button><button data-rs="qty" class="${repSort === 'qty' ? 'on' : ''}">الكمية</button></div><button class="btn ghost sm" id="rx">Excel</button></div></div>
       ${rows.length ? `<div class="scroll"><table class="t"><thead><tr><th>#</th><th>الصنف</th><th class="n">الكمية</th><th class="n">المبيعات</th><th class="n">الربح</th><th class="n">نسبة الربح</th></tr></thead><tbody>
         ${rows.map((r, i) => `<tr><td class="muted">${i + 1}</td><td><b>${esc(r.name)}</b></td><td class="n">${esc(fq(r.qty))} ${esc(r.unit)}</td><td class="n">${esc(money(r.rev))}</td><td class="n" style="color:${r.profit >= 0 ? 'var(--ok)' : 'var(--bad)'}"><b>${esc(money(r.profit))}</b></td><td class="n">${Math.round(r.margin)}%</td></tr>`).join('')}
         <tr style="border-top:2px solid var(--line)"><td></td><td><b>المجموع</b></td><td></td><td class="n"><b>${esc(money(tot))}</b></td><td class="n" style="color:var(--ok)"><b>${esc(money(totP))}</b></td><td class="n">${tot ? Math.round(totP / tot * 100) : 0}%</td></tr>
@@ -1273,8 +1273,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.1';
-const APP_LABEL = '1.0.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.2';
+const APP_LABEL = '1.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1297,7 +1297,7 @@ async function applyUpdate() {
   ov.innerHTML = `<div class="uo-box"><div class="uo-logo">${logoImg('lmark')}</div><h2>بيّاع عم يتحدّث${info.version ? ' لنسخة <bdi dir="ltr">' + esc(vLabel(info)) + '</bdi>' : ''}</h2>
     <div class="uo-pct"><b id="uoP">0</b>٪</div><div class="uo-bar"><i id="uoB"></i></div><div class="uo-st" id="uoS">بجهّز التحديث…</div>
     ${notes.length ? `<div class="uo-list"><b>الجديد:</b>${notes.map((n, i) => `<div class="uo-it" data-i="${i}"><span class="uo-ck">○</span><span>${esc(n)}</span></div>`).join('')}</div>` : ''}
-    <p class="muted" style="margin:6px 0 0">🔒 بياناتك محفوظة على السيرفر وما بتنلمس. خلّي بيّاع مفتوح لحد ما يخلص.</p></div>`;
+    <p class="muted" style="margin:6px 0 0">بياناتك محفوظة على السيرفر وما بتنلمس. خلّي بيّاع مفتوح لحد ما يخلص.</p></div>`;
   document.body.appendChild(ov);
   // الشغل الحقيقي بيصير بالأول، والعداد بيكمّل بهدوء
   const work = (async () => {
@@ -1314,9 +1314,9 @@ async function applyUpdate() {
       if (st === null) { // تركيب الميزات وحدة وحدة
         const k = notes.length ? Math.min(notes.length - 1, Math.floor((p - 35) / (57 / notes.length))) : -1;
         st = k >= 0 ? 'بركّب: ' + notes[k] : 'بحدّث الشاشات…';
-        document.querySelectorAll('.uo-it').forEach(el => { const i = +el.dataset.i; el.classList.toggle('done', i < k); el.classList.toggle('now', i === k); el.querySelector('.uo-ck').textContent = i < k ? '✓' : i === k ? '⏳' : '○'; });
+        document.querySelectorAll('.uo-it').forEach(el => { const i = +el.dataset.i; el.classList.toggle('done', i < k); el.classList.toggle('now', i === k); el.querySelector('.uo-ck').textContent = i < k ? '✓' : i === k ? '' : '○'; });
       } else if (p >= 92) document.querySelectorAll('.uo-it').forEach(el => { el.classList.add('done'); el.classList.remove('now'); el.querySelector('.uo-ck').textContent = '✓'; });
-      $('#uoS').textContent = p >= 100 ? '✅ خلص التحديث' : st;
+      $('#uoS').textContent = p >= 100 ? 'خلص التحديث' : st;
       if (p >= 100) return done();
       setTimeout(tick, 200);
     };
@@ -1329,7 +1329,7 @@ function updBar(info) {
   let b = document.getElementById('updBar');
   const L = notesSince(info, APP_VER, info.version);
   if (!b) { b = document.createElement('div'); b.id = 'updBar'; document.body.appendChild(b); }
-  b.innerHTML = `<div class="ub-in"><div class="ub-t"><b>🎉 في تحديث جديد لبيّاع (${esc(vLabel(info))})</b><small>بياناتك كلها محفوظة وما رح يضيع إشي</small></div><button class="btn ghost sm" id="ubMore">شو الجديد؟</button><button class="btn sm" id="ubGo">تحديث الآن</button><button class="ub-x" id="ubX" aria-label="بعدين">×</button></div>`;
+  b.innerHTML = `<div class="ub-in"><div class="ub-t"><b>في تحديث جديد لبيّاع (${esc(vLabel(info))})</b><small>بياناتك كلها محفوظة وما رح يضيع إشي</small></div><button class="btn ghost sm" id="ubMore">شو الجديد؟</button><button class="btn sm" id="ubGo">تحديث الآن</button><button class="ub-x" id="ubX" aria-label="بعدين">×</button></div>`;
   $('#ubGo').onclick = applyUpdate;
   $('#ubX').onclick = () => b.remove();
   $('#ubMore').onclick = () => { open(`<h2>شو الجديد بنسخة ${esc(vLabel(info))}</h2>${notesHtml(L) || '<p class="muted">تحسينات عامة</p>'}<p class="muted">التحديث بس بيغيّر شكل وميزات التطبيق. الأصناف والمبيعات والديون والحسابات كلها بتضل زي ما هي.</p><div class="row"><button class="btn" id="ubGo2">تحديث الآن</button><button class="btn ghost" data-x>بعدين</button></div>`); $('#ubGo2').onclick = () => { close(); applyUpdate(); }; };
@@ -1352,7 +1352,7 @@ async function checkUpdate(manual) {
   else if (verCmp(APP_VER, seen) > 0) {
     lsSet('bayya3_seen_ver', APP_VER);
     const L = notesSince(info, seen, APP_VER);
-    if (L.length) open(`<h2>✅ تحدّث بيّاع لنسخة ${esc(APP_LABEL)}</h2><p class="muted">بياناتك كلها زي ما هي. هاد اللي انضاف:</p>${notesHtml(L)}<div class="row"><button class="btn" data-x>تمام</button></div>`);
+    if (L.length) open(`<h2>تحدّث بيّاع لنسخة ${esc(APP_LABEL)}</h2><p class="muted">بياناتك كلها زي ما هي. هاد اللي انضاف:</p>${notesHtml(L)}<div class="row"><button class="btn" data-x>تمام</button></div>`);
   }
   if (manual) toast('عندك آخر نسخة ✓');
 }
@@ -1364,7 +1364,7 @@ function startUpdateChecks() {
 }
 function aboutCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">الإصدار <bdi dir="ltr">${esc(APP_LABEL)}</bdi></h2><a class="btn" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-decoration:none">💬 تواصل معنا</a></div>`;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">الإصدار <bdi dir="ltr">${esc(APP_LABEL)}</bdi></h2><a class="btn" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-decoration:none">تواصل معنا</a></div>`;
   $('#panel').appendChild(box);
 }
 
@@ -1426,8 +1426,8 @@ async function pushRefresh() { // كل ما يفتح: إذا كان مفعّل �
 }
 function notifyCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  const head = on => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🔔 الإشعارات</h2>${on}</div>`;
-  const ON = '<button class="btn ghost" id="nStop">🔕 وقّف الإشعارات</button>', OFF = '<button class="btn" id="nRes">🔔 شغّل الإشعارات</button>';
+  const head = on => `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">الإشعارات</h2>${on}</div>`;
+  const ON = '<button class="btn ghost" id="nStop">وقّف الإشعارات</button>', OFF = '<button class="btn" id="nRes">شغّل الإشعارات</button>';
   const wire = () => {
     if ($('#nStop')) $('#nStop').onclick = async () => { await setNotifOff(true); toast('وقّفنا الإشعارات على هاد الجهاز'); pSettings(); };
     if ($('#nRes')) $('#nRes').onclick = async () => {
@@ -1444,7 +1444,7 @@ function notifyCard() {
     $('#panel').appendChild(box); appRegister(); wire(); return;
   }
   if (window.SunmiPOS) { // نسخة قديمة من التطبيق
-    box.innerHTML = head('<a class="btn" href="https://is.gd/bayya3" style="text-decoration:none">⬇️ نزّل النسخة الجديدة من التطبيق</a>');
+    box.innerHTML = head('<a class="btn" href="https://is.gd/bayya3" style="text-decoration:none">نزّل النسخة الجديدة من التطبيق</a>');
     $('#panel').appendChild(box); return;
   }
   const st = !canNotify() ? 'na' : Notification.permission;
@@ -1490,7 +1490,7 @@ function stockMove(id, mode) {
 /* ----- الأصناف ----- */
 function pProducts() {
   const cn = id => (S.cats.find(c => c.id === id) || {}).name || 'بدون تصنيف';
-  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">📷 امسح باركود</button></div><div class="list" id="plist"></div>`;
+  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">امسح باركود</button></div><div class="list" id="plist"></div>`;
   const draw = () => {
     const q = $('#pq').value.trim();
     const L = S.prods.filter(p => p.shop_id === S.shop && (!q || p.name.includes(q) || (p.barcode || '').includes(q)));
@@ -1521,7 +1521,7 @@ function productForm(p) {
       <label>الوحدة<select name="unit">${UNITS.map(u => `<option ${u === (p.unit || 'حبة') ? 'selected' : ''}>${u}</option>`).join('')}</select></label></div>
     <div class="grid2"><label>السعر اللي عليك (التكلفة)<input name="cost" type="number" step="0.01" min="0" required value="${esc(p.cost)}"></label><label>سعر البيع<input name="price" type="number" step="0.01" min="0" required value="${esc(p.price)}"></label></div>
     <div class="margin" id="mg"></div>
-    <div class="grid2"><label>الكمية الموجودة<input name="stock" type="number" step="0.001" required value="${esc(p.stock)}"></label><label>باركود الصنف<div class="bcRow"><input name="barcode" inputmode="numeric" autocomplete="off" placeholder="امسحه أو اكتبه" value="${esc(p.barcode || '')}"><button type="button" class="btn ghost" id="bcCam" title="امسح بالكاميرا">📷</button></div><small class="muted" id="bcMsg">امسح بالمسدس أو بالكاميرا وبننزّله لحاله</small></label></div>
+    <div class="grid2"><label>الكمية الموجودة<input name="stock" type="number" step="0.001" required value="${esc(p.stock)}"></label><label>باركود الصنف<div class="bcRow"><input name="barcode" inputmode="numeric" autocomplete="off" placeholder="امسحه أو اكتبه" value="${esc(p.barcode || '')}"><button type="button" class="btn ghost" id="bcCam" title="امسح بالكاميرا"></button></div><small class="muted" id="bcMsg">امسح بالمسدس أو بالكاميرا وبننزّله لحاله</small></label></div>
     <div class="grid2"><label>تاريخ الانتهاء (اختياري)<input name="expiry" type="date" value="${esc(p.expiry || '')}"></label><label class="tog" style="margin-top:22px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> الصنف شغّال</label></div>
     <button class="btn" id="psv">احفظ</button></form>`);
   const th = () => { $('#th').innerHTML = ims.length ? ims.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-ri="${i}" aria-label="شيل الصورة">×</button></div>`).join('') : '<span class="muted" style="font-size:14px">ما في صورة لسا</span>'; };
@@ -1540,7 +1540,7 @@ function productForm(p) {
   const gotBc = async code => {
     code = String(code || '').trim(); bcIn.value = code; if (!code) return;
     const dup = S.prods.find(x => x.barcode === code && x.id !== p.id && x.shop_id === S.shop);
-    if (dup) { bcMsg.innerHTML = `<span style="color:var(--bad)">⚠️ هاد الباركود لصنف «${esc(dup.name)}»</span>`; return; }
+    if (dup) { bcMsg.innerHTML = `<span style="color:var(--bad)">هاد الباركود لصنف «${esc(dup.name)}»</span>`; return; }
     bcMsg.innerHTML = '✓ انقرا الباركود: <b dir="ltr">' + esc(code) + '</b>';
     const nm = $('#pf2 [name=name]');
     if (p.id && nm.value.trim()) return;
@@ -1620,14 +1620,14 @@ applyMode();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getTheme() === 'auto') { applyMode(); if ($('#thB')) $('#thB').innerHTML = themeIcon(); } }); } catch (e) {}
 function langCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
-  box.innerHTML = `<h2 data-notr>🌐 اللغة · Language</h2><div class="stF fit" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-notr>${[['ar', 'العربية'], ['en', 'English']].map(([k, n]) => `<button type="button" class="${(window.LANG || 'ar') === k ? 'on' : ''}" data-lg="${k}">${n}</button>`).join('')}</div>`;
+  box.innerHTML = `<h2 data-notr>اللغة · Language</h2><div class="stF fit" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-notr>${[['ar', 'العربية'], ['en', 'English']].map(([k, n]) => `<button type="button" class="${(window.LANG || 'ar') === k ? 'on' : ''}" data-lg="${k}">${n}</button>`).join('')}</div>`;
   box.onclick = e => { const b = e.target.closest('[data-lg]'); if (b && b.dataset.lg !== (window.LANG || 'ar')) window.setLang(b.dataset.lg); };
   $('#panel').appendChild(box);
 }
 function themeCard() {
   const t = getTheme();
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
-  box.innerHTML = `<h2>🌓 المظهر</h2><div class="stF fit" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['light', '☀️ نهاري'], ['dark', '🌙 ليلي'], ['auto', '📱 تلقائي']].map(([k, n]) => `<button type="button" class="${t === k ? 'on' : ''}" data-th="${k}">${n}</button>`).join('')}</div>`;
+  box.innerHTML = `<h2>المظهر</h2><div class="stF fit" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['light', 'نهاري'], ['dark', 'ليلي'], ['auto', 'تلقائي']].map(([k, n]) => `<button type="button" class="${t === k ? 'on' : ''}" data-th="${k}">${n}</button>`).join('')}</div>`;
   box.onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; setTheme(b.dataset.th); if ($('#thB')) $('#thB').innerHTML = themeIcon(); pSettings(); };
   $('#panel').appendChild(box);
 }
@@ -1645,7 +1645,7 @@ function subCard() {
     : `<span class="badge" style="background:${left <= 7 ? '#fde7c8;color:#8a4b00' : '#d9f3e6;color:#13623f'}">فعّال · ضايل ${left} ${left === 1 ? 'يوم' : left === 2 ? 'يومين' : left <= 10 ? 'أيام' : 'يوم'}</span>`;
   const msg = encodeURIComponent('مرحبا، بخصوص اشتراكي ببيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (S.email || ''));
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
-  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">🧾 اشتراكك</h2>${st}</div>
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">اشتراكك</h2>${st}</div>
     <div style="margin-top:10px">
       ${row('المصلحة', esc(a.name) + (a.business_type ? ' <small class="muted">· ' + esc(a.business_type) + '</small>' : ''))}
       ${row('صاحب المصلحة', esc(a.owner_name || ''))}
@@ -1656,13 +1656,13 @@ function subCard() {
       ${row('من تاريخ', '<bdi>' + fd(a.starts_at) + '</bdi>')}
       ${row(life ? 'المدة' : 'بيخلص', life ? 'ما بيخلص' : '<bdi>' + fd(a.ends_at) + '</bdi>')}
     </div>
-    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${life ? '' : `<a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('مرحبا، بدي أجدّد اشتراك بيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (S.email || ''))}" target="_blank" rel="noopener" style="text-decoration:none">جدّد الاشتراك</a>`}<a class="btn ghost" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">💬 بدّك تغيّر إشي؟ احكي معنا</a></div>`;
+    <div class="row" style="gap:8px;margin-top:12px;flex-wrap:wrap">${life ? '' : `<a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${encodeURIComponent('مرحبا، بدي أجدّد اشتراك بيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (S.email || ''))}" target="_blank" rel="noopener" style="text-decoration:none">جدّد الاشتراك</a>`}<a class="btn ghost" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">بدّك تغيّر إشي؟ احكي معنا</a></div>`;
   $('#panel').prepend(box);
 }
 /* أجهزة الزباين: بتبين بس لحكاية */
 async function devicesCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  box.innerHTML = '<h2>🔒 الأجهزة المفعّلة</h2><p class="muted">بتبين إلك بس (حكاية). أي جهاز جديد بيفوت بيطلع هون، وما بيفتح إلا لما تفعّله.</p><div id="devL" class="muted">لحظة...</div>';
+  box.innerHTML = '<h2>الأجهزة المفعّلة</h2><p class="muted">بتبين إلك بس (حكاية). أي جهاز جديد بيفوت بيطلع هون، وما بيفتح إلا لما تفعّله.</p><div id="devL" class="muted">لحظة...</div>';
   $('#panel').appendChild(box);
   const draw = async () => {
     let L = []; try { L = await DB.devices(); } catch (e) { $('#devL').textContent = 'ما قدرت أجيب الأجهزة: ' + e.message; return; }
@@ -1682,7 +1682,7 @@ let VT = [];
 const LIFE = 'شراء كامل';
 const planName = p => p === LIFE ? 'شراء كامل للنظام' : p === 'سنوي' ? 'اشتراك سنوي' : 'اشتراك شهري';
 const subBadge = t => {
-  if (t.plan === LIFE) return t.status === 'paused' ? '<span class="badge" style="background:#eee;color:#555">موقوف</span>' : '<span class="badge" style="background:#e5e9ff;color:#2a3a8f">♾️ مشترى</span>';
+  if (t.plan === LIFE) return t.status === 'paused' ? '<span class="badge" style="background:#eee;color:#555">موقوف</span>' : '<span class="badge" style="background:#e5e9ff;color:#2a3a8f">مشترى</span>';
   if (t.status === 'paused') return '<span class="badge" style="background:#eee;color:#555">موقوف</span>';
   if (t.days_left < 0) return '<span class="badge" style="background:#fde2e1;color:#9b1c1c">منتهي</span>';
   if (t.days_left <= 7) return `<span class="badge" style="background:#fff1cc;color:#7a5200">بيخلص بعد ${t.days_left} ${t.days_left === 1 ? 'يوم' : 'أيام'}</span>`;
@@ -1706,14 +1706,14 @@ async function pCompany() {
       <div class="card kpi"><div class="l">دخل الاشتراكات بالشهر</div><div class="v">${esc(money(income))}</div></div>
       <div class="card kpi big"><div class="l">مجموع بيع النظام</div><div class="v">${esc(money(sold))}</div></div>
     </div>
-    ${pend ? `<div class="alerts"><button class="al warn" data-pend="1">📱 في ${pend} ${pend === 1 ? 'جهاز' : 'أجهزة'} بستنّى تفعيل</button></div>` : ''}
-    ${off.length ? `<div class="alerts"><span class="al bad">⛔ ${off.length} مشترك اشتراكه منتهي أو موقوف</span></div>` : ''}
+    ${pend ? `<div class="alerts"><button class="al warn" data-pend="1">في ${pend} ${pend === 1 ? 'جهاز' : 'أجهزة'} بستنّى تفعيل</button></div>` : ''}
+    ${off.length ? `<div class="alerts"><span class="al bad">${off.length} مشترك اشتراكه منتهي أو موقوف</span></div>` : ''}
     <div class="stact" style="margin:12px 0"><button class="btn" id="vNew">+ مشترك جديد</button></div>
     <div class="vlist">${VT.length ? VT.map(t => {
       const dv = t.devices || [], ok = dv.filter(d => d.approved).length, wait = dv.length - ok;
       const acc = (t.users || []).filter(u => !u.vendor);
       return `<div class="card vten">
-        <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}${t.business_type ? `<br><small class="badge" style="background:var(--soft);color:var(--ink)">${esc(t.business_type)}</small>` : ''}<br><small class="muted">👤 ${esc(t.owner_name || '—')}${t.phone ? ' · 📞 <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
+        <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}${t.business_type ? `<br><small class="badge" style="background:var(--soft);color:var(--ink)">${esc(t.business_type)}</small>` : ''}<br><small class="muted">${esc(t.owner_name || '—')}${t.phone ? ' · <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
         <div class="vt-g">
           <div><small class="muted">${t.plan === LIFE ? 'نوع البيع' : 'الاشتراك'}</small><b>${esc(planName(t.plan))}${+t.price ? ' · ' + esc(money(t.price)) : ''}</b></div>
           <div><small class="muted">${t.plan === LIFE ? 'من تاريخ' : 'لحد'}</small><b>${esc(t.plan === LIFE ? t.starts_at : t.ends_at)}</b></div>
@@ -1725,8 +1725,8 @@ async function pCompany() {
         <div class="vt-a">
           ${t.plan === LIFE ? '' : `<button class="btn sm" data-ext="${esc(t.id)}" data-d="30">+ شهر</button>
           <button class="btn sm ghost" data-ext="${esc(t.id)}" data-d="365">+ سنة</button>`}
-          <button class="btn sm ghost" data-acc="${esc(t.id)}">👤 الحساب</button>
-          <button class="btn sm ghost" data-dev="${esc(t.id)}">📱 الأجهزة${wait ? ' (' + wait + ')' : ''}</button>
+          <button class="btn sm ghost" data-acc="${esc(t.id)}">الحساب</button>
+          <button class="btn sm ghost" data-dev="${esc(t.id)}">الأجهزة${wait ? ' (' + wait + ')' : ''}</button>
           <button class="btn sm ghost" data-ed="${esc(t.id)}">تعديل</button>
           <button class="btn sm ghost" data-st="${esc(t.id)}" data-v="${t.status === 'paused' ? 'active' : 'paused'}">${t.status === 'paused' ? 'شغّله' : 'وقّفه'}</button>
         </div></div>`;
@@ -1765,7 +1765,7 @@ function tenantForm(t) {
     <div class="grid2"><label>عدد الأجهزة (الأساس جهاز واحد)<input name="max_devices" type="number" min="1" max="20" value="${esc(t.max_devices)}"></label><span></span></div>
     <div class="grid2"><label>طريقة البيع<select name="plan" id="tfPlan"><option value="شهري" ${t.plan === 'شهري' ? 'selected' : ''}>اشتراك شهري</option><option value="سنوي" ${t.plan === 'سنوي' ? 'selected' : ''}>اشتراك سنوي</option><option value="${LIFE}" ${t.plan === LIFE ? 'selected' : ''}>شراء كامل للنظام</option></select></label><label><span id="tfPriceL">السعر (₪)</span><input name="price" type="number" step="0.01" min="0" placeholder="بنحطه بعدين" value="${esc(t.price || '')}"></label></div>
     <div class="grid2"><label>من تاريخ<input name="starts_at" type="date" value="${esc(t.starts_at)}"></label><label id="tfEnd">لحد تاريخ<input name="ends_at" type="date" value="${esc(t.plan === LIFE ? in30 : (t.ends_at || in30))}"></label></div>
-    <p class="muted" id="tfLife" style="margin:0">♾️ شراء كامل: بيدفع مرة وحدة والنظام بيضل إله وما بيخلص.</p>
+    <p class="muted" id="tfLife" style="margin:0">شراء كامل: بيدفع مرة وحدة والنظام بيضل إله وما بيخلص.</p>
     ${n ? `<fieldset class="card" style="background:var(--soft);border:0"><b>حساب الدخول</b><p class="muted" style="margin:4px 0 8px">بيفوت بالإيميل اللي فوق. إذا تركت كلمة السر فاضية، بيوصله إيميل يختار فيه كلمة السر بنفسه.</p>
       <label>كلمة سر أولية (اختياري)${pwBox('pw', 'new-password').replace(' required', '')}</label></fieldset>` : ''}
     <label>ملاحظات<textarea name="notes" rows="2">${esc(t.notes)}</textarea></label>
@@ -1788,8 +1788,8 @@ function tenantForm(t) {
 }
 function accForm(t) {
   const acc = (t.users || []).filter(u => !u.vendor);
-  open(`<h2>👤 حساب ${esc(t.name)}</h2>
-    ${acc.length ? acc.map(u => `<div class="sum" style="align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0"><b dir="ltr" style="flex:1;min-width:180px">${esc(u.email)}</b><button class="btn sm" data-pw="${esc(u.user_id)}" data-em="${esc(u.email)}">🔑 غيّر كلمة السر</button><button class="btn sm ghost" data-rs="${esc(u.email)}">ابعتله رابط يغيّرها هو</button><button class="btn sm ghost" data-rm="${esc(u.user_id)}">شيل الحساب</button></div>`).join('') : '<p class="muted">لسا ما إله حساب.</p>'}
+  open(`<h2>حساب ${esc(t.name)}</h2>
+    ${acc.length ? acc.map(u => `<div class="sum" style="align-items:center;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0"><b dir="ltr" style="flex:1;min-width:180px">${esc(u.email)}</b><button class="btn sm" data-pw="${esc(u.user_id)}" data-em="${esc(u.email)}">غيّر كلمة السر</button><button class="btn sm ghost" data-rs="${esc(u.email)}">ابعتله رابط يغيّرها هو</button><button class="btn sm ghost" data-rm="${esc(u.user_id)}">شيل الحساب</button></div>`).join('') : '<p class="muted">لسا ما إله حساب.</p>'}
     <form id="af" style="margin-top:12px"><b>${acc.length ? 'ضيف حساب ثاني لنفس المحل' : 'اعمل حساب لصاحب المحل'}</b>
       <label>الإيميل<input name="e" type="email" dir="ltr" required autocomplete="off" value="${acc.length ? '' : esc(t.owner_email || '')}"></label>
       <label>كلمة السر (إنت بتختارها)${pwBox('pw', 'new-password', 'minlength="8"').replace(' required', '')}</label>
@@ -1798,7 +1798,7 @@ function accForm(t) {
   $('#mod').onclick = async e => {
     const b = e.target.closest('[data-rs],[data-rm],[data-pw]'); if (!b) return;
     if (b.dataset.pw) { // إنت بتكتب كلمة السر الجديدة
-      open(`<h2>🔑 كلمة سر جديدة</h2><p class="muted" dir="ltr" style="text-align:end">${esc(b.dataset.em)}</p><form id="pf"><label>كلمة السر الجديدة (٨ حروف أو أكتر)${pwBox('pw', 'new-password', 'minlength="8"')}</label><div class="row"><button class="btn">احفظ</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`);
+      open(`<h2>كلمة سر جديدة</h2><p class="muted" dir="ltr" style="text-align:end">${esc(b.dataset.em)}</p><form id="pf"><label>كلمة السر الجديدة (٨ حروف أو أكتر)${pwBox('pw', 'new-password', 'minlength="8"')}</label><div class="row"><button class="btn">احفظ</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`);
       const uid = b.dataset.pw;
       $('#pf').onsubmit = async ev => { ev.preventDefault(); const bt = ev.target.querySelector('.btn'); bt.disabled = true; try { await DB.vAdmin({ op: 'set_password', user_id: uid, password: new FormData(ev.target).get('pw') }); toast('تغيّرت كلمة السر ✓'); close(); } catch (err) { bt.disabled = false; toast(err.message); } };
       return;
@@ -1816,7 +1816,7 @@ function accForm(t) {
 }
 function devForm(t) {
   const L = t.devices || [];
-  open(`<h2>📱 أجهزة ${esc(t.name)}</h2><p class="muted">مسموحله ${+t.max_devices === 1 ? 'جهاز واحد بس' : t.max_devices + ' أجهزة'}. أي جهاز جديد بيستنّى لحد ما تفعّله، ولما تفعّله بيتسكّر القديم لحاله.</p>
+  open(`<h2>أجهزة ${esc(t.name)}</h2><p class="muted">مسموحله ${+t.max_devices === 1 ? 'جهاز واحد بس' : t.max_devices + ' أجهزة'}. أي جهاز جديد بيستنّى لحد ما تفعّله، ولما تفعّله بيتسكّر القديم لحاله.</p>
     <div id="dl">${L.length ? L.map(d => `<div class="sum" style="border-bottom:1px solid var(--line);padding:10px 0;align-items:center;gap:8px;flex-wrap:wrap"><span style="flex:1;min-width:180px"><b dir="ltr" style="letter-spacing:2px">${esc(d.code)}</b> · ${esc(d.label || 'جهاز')}<br><small class="muted">${esc(d.email)} · آخر مرة ${esc(fdate(d.last_seen))}</small></span>${d.approved ? '<span class="badge" style="background:#d9f3e6;color:#13623f">مفعّل</span>' : '<span class="badge" style="background:#fde7c8;color:#8a4b00">بستنّى</span>'}<button class="btn sm ${d.approved ? 'ghost' : ''}" data-dv="${esc(d.id)}" data-ok="${d.approved ? '0' : '1'}">${d.approved ? 'وقّفه' : 'فعّله'}</button><button class="btn ghost sm" data-dv="${esc(d.id)}" data-ok="x">احذف</button></div>`).join('') : '<p class="muted">لسا ما فات من ولا جهاز.</p>'}</div>
     <div class="row" style="margin-top:12px"><button class="btn ghost" data-x>سكّر</button></div>`, true);
   $('#mod').onclick = async e => {
@@ -1839,14 +1839,14 @@ function netDraw() {
   if (!offline && !pending) { b.className = 'netbar hide'; b.innerHTML = ''; return; }
   b.className = 'netbar ' + (offline ? 'off' : 'up');
   b.innerHTML = offline
-    ? `📴 <b>ما في نت</b> — كمّل شغلك عادي${pending ? `، و<b>${pending}</b> ${pending === 1 ? 'عملية بتستنّى' : 'عمليات بتستنّى'} ترتفع لحالها أول ما يرجع النت` : '، وكل إشي بيرتفع لحاله أول ما يرجع النت'}`
-    : `🔄 ${syncing ? 'عم نرفع' : 'بتستنّى ترفع'} <b>${pending}</b> ${pending === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت…`;
+    ? `<b>ما في نت</b> — كمّل شغلك عادي${pending ? `، و<b>${pending}</b> ${pending === 1 ? 'عملية بتستنّى' : 'عمليات بتستنّى'} ترتفع لحالها أول ما يرجع النت` : '، وكل إشي بيرتفع لحاله أول ما يرجع النت'}`
+    : `${syncing ? 'عم نرفع' : 'بتستنّى ترفع'} <b>${pending}</b> ${pending === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت…`;
 }
 if (DB.onStatus) DB.onStatus(st => { NET = st; netDraw(); });
 async function checkKick() { if (!DB.LIVE || document.hidden || !S.acct) return; try { const u = await DB.user(); if (u && u.locked) render(); } catch (e) {} }
 document.addEventListener('visibilitychange', checkKick); setInterval(checkKick, 60000);
 window.onDBOnline = async () => { try { const u = await DB.user(); if (!u || u.offline) return; if (u.locked || u.expired || u.notAdmin) return render(); S.acct = u.acct || S.acct; await refresh(); await loadData(); showTab(true); } catch (e) {} };
-window.onDBSynced = async n => { toast(`✅ رفعنا ${n} ${n === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت`); try { await refresh(); await loadData(); showTab(true); } catch (e) {} };
+window.onDBSynced = async n => { toast(`رفعنا ${n} ${n === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت`); try { await refresh(); await loadData(); showTab(true); } catch (e) {} };
 
 /* ===================== تشغيل ===================== */
 function applyTheme() { /* لون اللوجو الأصلي للكل */ document.documentElement.style.setProperty('--c', '#981c24'); document.documentElement.style.setProperty('--c2', '#731319'); document.title = (S.set.business_name || '') + ' — الحسابات'; }
@@ -1854,6 +1854,6 @@ window.render = render;
 async function refresh() { [S.set, S.shops, S.cats, S.prods] = await Promise.all([DB.settings(), DB.all('shops'), DB.all('categories'), DB.all('products')]); S.shops = S.shops.slice(0, 1); /* كل اشتراك إله محل واحد */ if (S.shops[0]) S.shop = S.shops[0].id; applyTheme(); }
 (async () => {
   try { await DB.init(); try { S.shop = localStorage.getItem('shop_sel'); } catch (e) {} let u = null; try { u = await DB.user(); } catch (e) {} if (u && !u.notAdmin && !u.locked) await refresh(); render(); }
-  catch (e) { document.body.innerHTML = '<div style="padding:40px;text-align:center;font:18px Tajawal,sans-serif">ما قدرنا نفتح النظام: ' + esc(e.message) + '</div>'; }
+  catch (e) { document.body.innerHTML = '<div style="padding:40px;text-align:center;font:18px Plex,sans-serif">ما قدرنا نفتح النظام: ' + esc(e.message) + '</div>'; }
 })();
 }
