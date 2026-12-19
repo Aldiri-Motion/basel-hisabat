@@ -451,6 +451,42 @@ img.shoplogo{object-fit:contain!important;background:#fff!important;border:1px s
 
 /* المرتجع بالفاتورة */
 .inv tr.retr td{color:var(--mut);font-style:normal}
+
+/* المدخلات والمخرجات */
+.cxsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;margin-bottom:12px;overflow:hidden}
+.cxsum>div{padding:14px 16px;display:grid;gap:2px;min-width:0}
+.cxsum>div+div{border-inline-start:1px solid var(--line)}
+.cxsum span{font-size:13px;color:var(--mut)}
+.cxsum b{font-size:clamp(18px,4.6vw,26px);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.cxsum b.in,.cxa.in,.cxday em.in{color:var(--ok)}.cxsum b.out,.cxa.out,.cxday em.out{color:var(--bad)}
+.cxbtns{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-bottom:14px}
+.cxbtns .btn{min-height:52px;font-size:16px}
+.cxbtns .cxin{background:var(--card);color:var(--ok);border:1.5px solid color-mix(in srgb,var(--ok) 55%,var(--line))}
+.cxf{margin-bottom:14px;max-width:420px}
+.cxday{margin-bottom:14px}
+.cxday header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 4px 6px}
+.cxday header b{font-size:15px}
+.cxday header span{display:flex;gap:10px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.cxday em{font-style:normal;font-weight:600}
+.cxl{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cxr{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:11px 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:start}
+.cxl>.cxr:first-child{border-top:0}
+button.cxr{cursor:pointer}button.cxr:hover{background:var(--soft)}
+.cxk{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:17px;line-height:1}
+.cxk.in{background:color-mix(in srgb,var(--ok) 14%,transparent);color:var(--ok)}
+.cxk.out{background:color-mix(in srgb,var(--bad) 12%,transparent);color:var(--bad)}
+.cxt{display:grid;min-width:0}.cxt b{font-weight:600;font-size:15px}
+.cxt small{color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cxr.auto .cxt b{font-weight:500}
+.cxa{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.cxmore{width:100%;margin-bottom:10px}
+.cxnote{font-size:13px;margin:4px 4px 0}
+.kchips{display:flex;flex-wrap:wrap;gap:8px}
+.kchips button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 14px;font:500 14.5px Plex,sans-serif;cursor:pointer}
+.kchips button.on{background:var(--c);border-color:var(--c);color:#fff}
+input.bigin{font-size:24px;font-weight:600;min-height:56px;text-align:center;font-variant-numeric:tabular-nums}
+.btn.ghost.danger{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 40%,var(--line))}
+
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>

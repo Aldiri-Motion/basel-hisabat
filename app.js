@@ -813,42 +813,81 @@ function returnForm(o) {
 }
 
 /* ----- المدخلات والمخرجات ----- */
-let cdir = 'out';
+let cxF = 'all', cxN = 10;
+const custName = id => (A.custs.find(c => c.id === id) || {}).name || 'زبون';
+function cashMoves() {
+  const sh = x => S.shop === 'all' || x === S.shop, M = [];
+  const byDay = {};
+  A.orders.filter(o => o.status !== 'cancelled' && (o.pay_method === 'cash' || o.pay_method === 'card') && sh(o.shop_id) && inPer(o.created_at)).forEach(o => {
+    const k = dayOf(o.created_at) + '|' + o.pay_method; byDay[k] = byDay[k] || { day: dayOf(o.created_at), m: o.pay_method, t: 0, n: 0 }; byDay[k].t += +o.total; byDay[k].n++;
+  });
+  Object.values(byDay).forEach(x => M.push({ day: x.day, dir: 'in', amount: r2(x.t), t: x.m === 'card' ? 'مبيعات فيزا' : 'مبيعات كاش', s: x.n + ' فاتورة', auto: true, ord: 0 }));
+  A.ledger.filter(l => l.kind === 'payment' && sh(custShop(l.customer_id)) && inPer(l.created_at)).forEach(l => M.push({ day: dayOf(l.created_at), dir: 'in', amount: +l.amount, t: 'دفعة دين', s: custName(l.customer_id), auto: true, ord: 1 }));
+  A.purch.filter(p => sh(p.shop_id) && inPer(p.created_at) && +p.paid).forEach(p => M.push({ day: dayOf(p.created_at), dir: 'out', amount: +p.paid, t: 'دفعة لمورد', s: p.supplier, auto: true, ord: 2 }));
+  A.entries.filter(e => sh(e.shop_id) && inPer(e.day)).forEach(e => M.push({ day: e.day, dir: e.dir, amount: +e.amount, t: e.kind, s: [e.title, S.shop === 'all' ? shopName(e.shop_id) : ''].filter(Boolean).join(' · '), id: e.id, ord: 3 }));
+  return M;
+}
 function pCash() {
-  const c = calc(S.period, S.shop);
-  const sh = x => S.shop === 'all' || x === S.shop;
-  const D = {};
-  const add = (k, f, v) => { D[k] = D[k] || { in: 0, out: 0 }; D[k][f] += +v; };
-  A.orders.filter(o => o.status !== 'cancelled' && (o.pay_method === 'cash' || o.pay_method === 'card') && sh(o.shop_id) && inPer(o.created_at)).forEach(o => add(dayOf(o.created_at), 'in', o.total));
-  A.ledger.filter(l => l.kind === 'payment' && sh(custShop(l.customer_id)) && inPer(l.created_at)).forEach(l => add(dayOf(l.created_at), 'in', l.amount));
-  A.entries.filter(e => sh(e.shop_id) && inPer(e.day)).forEach(e => add(e.day, e.dir, e.amount));
-  A.purch.filter(p => sh(p.shop_id) && inPer(p.created_at) && +p.paid).forEach(p => add(dayOf(p.created_at), 'out', p.paid));
-  const days = Object.keys(D).sort().reverse();
-  const manual = A.entries.filter(e => sh(e.shop_id) && inPer(e.day));
+  const c = calc(S.period, S.shop), all = cashMoves();
+  const L = all.filter(m => cxF === 'all' || m.dir === cxF);
+  const D = {}; L.forEach(m => { (D[m.day] = D[m.day] || []).push(m); });
+  const days = Object.keys(D).sort().reverse(), shown = days.slice(0, cxN);
+  const dl = k => { const d = new Date(k + 'T12:00:00'); return k === today() ? 'اليوم' : k === dstr(new Date(Date.now() - 864e5)) ? 'مبارح' : WDAYS[d.getDay()] + ' ' + k.slice(8) + '/' + k.slice(5, 7); };
+  const tot = (arr, d) => r2(arr.filter(m => m.dir === d).reduce((s, m) => s + m.amount, 0));
+  const row = m => `<${m.id ? `button type="button" data-ee="${esc(m.id)}"` : 'div'} class="cxr${m.auto ? ' auto' : ''}"><span class="cxk ${m.dir}" aria-hidden="true">${m.dir === 'in' ? '+' : '−'}</span><span class="cxt"><b>${esc(m.t)}</b>${m.s ? `<small>${esc(m.s)}</small>` : ''}</span><b class="cxa ${m.dir}">${m.dir === 'in' ? '+' : '−'} ${esc(money(m.amount))}</b></${m.id ? 'button' : 'div'}>`;
   $('#panel').innerHTML = periodChips() + `
-    <div class="kpis k3"><div class="card kpi in"><div class="l">المدخلات</div><div class="v">${esc(money(c.inn))}</div><div class="s">كاش ${esc(money(c.cashSales))}${c.cardSales ? ' · فيزا ' + esc(money(c.cardSales)) : ''} · ديون ${esc(money(c.debtPaid))} · غيره ${esc(money(c.otherIn + c.deposit))}</div></div>
-      <div class="card kpi out"><div class="l">المخرجات</div><div class="v">${esc(money(c.out))}</div><div class="s">مصاريف ${esc(money(c.expenses))} · موردين ${esc(money(c.supPaid))} · سحوبات ${esc(money(c.withdraw))}</div></div>
-      <div class="card kpi big"><div class="l">الفرق</div><div class="v">${esc(money(c.inn - c.out))}</div></div></div>
-    <div class="cols" style="align-items:start">
-      <form class="card" id="ef" style="display:grid;gap:10px"><h2>سجّل حركة</h2>
-        <div class="seg" id="dirS"><button type="button" data-d="out" class="${cdir === 'out' ? 'on' : ''}">مخرج (مصروف أو سحب)</button><button type="button" data-d="in" class="${cdir === 'in' ? 'on' : ''}">مدخل</button></div>
-        ${S.shop === 'all' ? `<label>المحل<select name="shop_id">${S.shops.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></label>` : ''}
-        <div class="grid2"><label>البند<select name="kind">${(cdir === 'out' ? OUT_KINDS : IN_KINDS).map(k => `<option>${k}</option>`).join('')}</select></label><label>المبلغ<input name="amount" type="number" step="0.01" min="0.01" required></label></div>
-        <div class="grid2"><label>تفاصيل (اختياري)<input name="title" placeholder="مثلًا: فاتورة كهرباء الشهر"></label><label>التاريخ<input name="day" type="date" required value="${today()}"></label></div>
-        <button class="btn">سجّل</button>
-        <p class="muted" style="font-size:13px;margin:0">المبيعات ودفعات الديون ودفعات الموردين بتنسجل لحالها. «سحب صاحب المحل» بيطلع من الدرج بس ما بينحسب مصروف على الربح.</p></form>
-      <div class="card"><h2>كشف الصندوق اليومي</h2><div class="scroll"><table class="t"><thead><tr><th>اليوم</th><th class="n">دخل</th><th class="n">طلع</th><th class="n">الفرق</th></tr></thead><tbody>
-        ${days.length ? days.slice(0, 40).map(k => `<tr><td>${esc(WDAYS[new Date(k + 'T12:00:00').getDay()] + ' ' + k.slice(8) + '/' + k.slice(5, 7))}</td><td class="n" style="color:var(--ok)">${esc(money(D[k].in))}</td><td class="n" style="color:var(--bad)">${esc(money(D[k].out))}</td><td class="n"><b>${esc(money(D[k].in - D[k].out))}</b></td></tr>`).join('') : '<tr><td colspan="4" class="muted">ما في حركات</td></tr>'}
-      </tbody></table></div></div></div>
-    <h2 style="font-size:18px;margin:22px 0 10px">الحركات اللي سجلتها بإيدك</h2>
-    <div class="list">${manual.length ? manual.map(x => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">${esc(x.kind)}${x.title ? ' · ' + esc(x.title) : ''}</div><div class="s">${esc(x.day)}${S.shop === 'all' ? ' · ' + esc(shopName(x.shop_id)) : ''}</div></div><b class="price" style="color:${x.dir === 'in' ? 'var(--ok)' : 'var(--bad)'}">${x.dir === 'in' ? '+' : '−'} ${esc(money(x.amount))}</b><button class="btn ghost sm" data-de="${esc(x.id)}">حذف</button></div>`).join('') : '<div class="empty">ما في حركات بهاي الفترة</div>'}</div>`;
-  bindPeriod(pCash);
-  $('#dirS').onclick = e => { const b = e.target.closest('[data-d]'); if (b) { cdir = b.dataset.d; pCash(); } };
-  $('#ef').onsubmit = async e => {
-    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target));
-    try { await DB.add('entries', { shop_id: f.shop_id || S.shop, dir: cdir, kind: f.kind, title: f.title || '', amount: r2(f.amount), day: f.day }); await loadData(); pCash(); toast('انسجلت'); } catch (err) { toast(err.message); }
+    <div class="card cxsum">
+      <div><span>دخل</span><b class="in">${esc(money(c.inn))}</b></div>
+      <div><span>طلع</span><b class="out">${esc(money(c.out))}</b></div>
+      <div><span>الفرق</span><b>${esc(money(c.inn - c.out))}</b></div>
+    </div>
+    <div class="cxbtns"><button class="btn cxin" data-nw="in">+ مدخل</button><button class="btn cxout" data-nw="out">− مخرج</button></div>
+    <div class="stF fit cxf">${[['all', 'الكل'], ['in', 'الداخل'], ['out', 'الطالع']].map(([k, n]) => `<button type="button" data-cf="${k}" class="${cxF === k ? 'on' : ''}">${n}</button>`).join('')}</div>
+    ${shown.length ? shown.map(k => { const A2 = D[k].sort((x, y) => x.ord - y.ord), i = tot(A2, 'in'), o = tot(A2, 'out'); return `<section class="cxday"><header><b>${esc(dl(k))}</b><span>${i ? `<em class="in">+${esc(money(i))}</em>` : ''}${o ? `<em class="out">−${esc(money(o))}</em>` : ''}</span></header><div class="cxl">${A2.map(row).join('')}</div></section>`; }).join('')
+      : `<div class="card empty">ما في حركات بهاي الفترة. سجّل أول مدخل أو مخرج من فوق.</div>`}
+    ${days.length > cxN ? `<button class="btn ghost cxmore" id="cxMore">اعرض أيام أكتر</button>` : ''}
+    <p class="muted cxnote">المبيعات ودفعات الديون ودفعات الموردين بتنسجل هون لحالها. الحركات اللي سجلتها بإيدك بتكبس عليها لتعدّلها أو تحذفها.</p>`;
+  bindPeriod(() => { cxN = 10; pCash(); });
+  $('#panel').onclick = e => {
+    const nw = e.target.closest('[data-nw]'), f = e.target.closest('[data-cf]'), ee = e.target.closest('[data-ee]');
+    if (nw) return entryForm(nw.dataset.nw);
+    if (f) { cxF = f.dataset.cf; cxN = 10; return pCash(); }
+    if (ee) return entryForm(null, A.entries.find(x => x.id === ee.dataset.ee));
+    if (e.target.closest('#cxMore')) { cxN += 10; pCash(); }
   };
-  $('#panel').onclick = async e => { const d = e.target.closest('[data-de]'); if (d && await ask('تحذف هاي الحركة؟', 'احذف')) { await DB.del('entries', d.dataset.de); await loadData(); pCash(); } };
+}
+/* نموذج حركة: تختار البند بكبسة، تكتب المبلغ، وخلص */
+function entryForm(dir, ed) {
+  dir = ed ? ed.dir : dir;
+  const kinds = dir === 'out' ? OUT_KINDS : IN_KINDS, k0 = ed ? ed.kind : kinds[0], isT = !ed || ed.day === today();
+  open(`<h2>${ed ? 'عدّل الحركة' : dir === 'in' ? 'مدخل جديد' : 'مخرج جديد'}</h2>
+    <form id="enf" style="display:grid;gap:12px">
+      <div class="kchips" role="radiogroup" aria-label="البند">${kinds.concat(ed && !kinds.includes(ed.kind) ? [ed.kind] : []).map(k => `<button type="button" role="radio" aria-checked="${k === k0}" data-k="${esc(k)}" class="${k === k0 ? 'on' : ''}">${esc(k)}</button>`).join('')}</div>
+      <label>المبلغ<input name="amount" type="number" inputmode="decimal" step="0.01" min="0.01" required class="bigin" value="${ed ? esc(ed.amount) : ''}"></label>
+      <label>تفاصيل (اختياري)<input name="title" placeholder="${dir === 'out' ? 'مثلًا: فاتورة كهرباء الشهر' : 'مثلًا: بيع كرتون فاضي'}" value="${ed ? esc(ed.title || '') : ''}"></label>
+      ${S.shop === 'all' && !ed ? `<label>المحل<select name="shop_id">${S.shops.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+      <div id="enD">${isT ? `<button type="button" class="linkb" id="enDay">اليوم · غيّر التاريخ</button><input type="hidden" name="day" value="${today()}">` : `<label>التاريخ<input name="day" type="date" required value="${esc(ed.day)}"></label>`}</div>
+      <p class="muted" id="enHint" style="margin:0;font-size:13px"></p>
+      <div class="row"><button class="btn">${ed ? 'احفظ' : 'سجّل'}</button>${ed ? '<button type="button" class="btn ghost danger" id="enDel">احذف</button>' : ''}<button type="button" class="btn ghost" data-x>سكّر</button></div>
+    </form>`);
+  let kind = k0;
+  const hint = () => { $('#enHint').textContent = OWNER.includes(kind) ? (dir === 'out' ? 'السحب بيطلع من الدرج، بس ما بينحسب مصروف على الربح.' : 'الإيداع بيدخل الدرج، بس ما بينحسب دخل على الربح.') : ''; };
+  hint();
+  $('#enf').onclick = e => {
+    const b = e.target.closest('[data-k]');
+    if (b) { kind = b.dataset.k; $$('#enf [data-k]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', x === b); }); hint(); $('#enf [name=amount]').focus(); }
+    if (e.target.closest('#enDay')) { $('#enD').innerHTML = `<label>التاريخ<input name="day" type="date" required value="${today()}"></label>`; $('#enD input').focus(); }
+  };
+  if (!ed) setTimeout(() => { try { $('#enf [name=amount]').focus(); } catch (e) {} }, 60);
+  $('#enf').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), bt = e.target.querySelector('.btn'); bt.disabled = true;
+    const row = { dir, kind, title: (f.title || '').trim(), amount: r2(f.amount), day: f.day || today() };
+    try {
+      if (ed) await DB.put('entries', ed.id, row); else await DB.add('entries', { ...row, shop_id: f.shop_id || S.shop });
+      close(); await loadData(); pCash(); toast(ed ? 'انحفظ التعديل ✓' : dir === 'in' ? 'انسجل المدخل ✓' : 'انسجل المخرج ✓');
+    } catch (err) { bt.disabled = false; toast(err.message); }
+  };
+  if ($('#enDel')) $('#enDel').onclick = async () => { if (!await ask('تحذف هاي الحركة؟', 'احذف')) return; try { await DB.del('entries', ed.id); close(); await loadData(); pCash(); toast('انحذفت'); } catch (err) { toast(err.message); } };
 }
 
 /* ----- الديون ----- */
@@ -1439,8 +1478,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.6.0';
-const APP_LABEL = '1.5'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.6.1';
+const APP_LABEL = '1.5.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
