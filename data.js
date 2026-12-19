@@ -254,6 +254,9 @@ window.DB = (() => {
     async vSave(p) { return chk(await sb.rpc('v_tenant_save', { p })); },
     async vExtend(tid, days) { return chk(await sb.rpc('v_tenant_extend', { tid, days })); },
     async vStatus(tid, st) { chk(await sb.rpc('v_tenant_status', { tid, st })); },
+    async vRequests() { return chk(await sb.rpc('v_requests')) || []; },
+    async vReqDone(rid) { chk(await sb.rpc('v_request_done', { rid })); },
+    async signupRequest(p) { if (!LIVE) return { ok: true }; return chk(await sb.rpc('request_signup', { p })); },
     async vDevice(did, ok) { chk(await sb.rpc('v_device_set', { did, ok })); },
     // قراءة الشيك بالذكاء الاصطناعي (على السيرفر)
     async readChequeAI(front, back) {

@@ -235,18 +235,19 @@ async function render() {
       <label>كلمة السر${pwBox('p', 'current-password')}</label>
       <button class="btn">ادخل</button>
       <button type="button" class="linkb" id="fgt">نسيت كلمة السر؟</button>
+      <div class="lgsub"><span class="muted">ما عندك حساب؟</span><button type="button" class="btn ghost" id="lgSub">اشترك ببيّاع</button></div>
       <button type="button" class="linkb" id="lgL" data-notr>${window.LANG === 'en' ? 'العربية' : 'English'}</button>
       <a class="linkb" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">تواصل معنا عالواتس</a></form>`;
     $('#lg').onsubmit = async e => { e.preventDefault(); const f = new FormData(e.target); try { await DB.login(f.get('e'), f.get('p')); } catch (err) { return toast('الإيميل أو كلمة السر غلط'); } try { const u2 = await DB.user(); if (u2 && !u2.notAdmin && !u2.locked) await refresh(); render(); } catch (err) { toast('صار خطأ: ' + err.message); } };
     $('#fgt').onclick = () => forgotPw($('#lg').e.value.trim());
     $('#lgL').onclick = () => window.setLang(window.LANG === 'en' ? 'ar' : 'en');
+    $('#lgSub').onclick = () => signupForm();
     return;
   }
   if (DB.isRecovery && DB.isRecovery()) return newPwForm();
   if (u && u.expired) { // الاشتراك خلص أو موقوف: البيانات محفوظة بس النظام مسكّر
     const a = u.acct || {}, msg = encodeURIComponent('مرحبا، بدي أجدّد اشتراك بيّاع\nالمحل: ' + (a.name || '') + '\nالإيميل: ' + (u.email || ''));
     root.innerHTML = `<div class="card login" style="text-align:center"><div class="lbrand" style="justify-content:center">${logoImg('lmark')}<div style="text-align:start"><div class="lname">${APP}</div><div class="muted" style="font-size:14px">${esc(a.name || '')}</div></div></div>
-      <div style="font-size:44px;line-height:1"></div>
       <h1 style="font-size:22px;margin:4px 0">${a.status === 'paused' ? 'الاشتراك موقوف' : 'اشتراكك ببيّاع خلص'}</h1>
       <p class="muted" style="margin:0">${a.status === 'paused' ? '' : 'خلص بتاريخ <bdi dir="ltr">' + esc(a.ends_at || '') + '</bdi>. '}كل بياناتك محفوظة (الأصناف، المبيعات، الديون) وبترجع زي ما هي أول ما تجدّد.</p>
       <a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">جدّد الاشتراك عالواتس</a>
@@ -1273,8 +1274,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.2';
-const APP_LABEL = '1.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.3';
+const APP_LABEL = '1.1.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1632,6 +1633,36 @@ function themeCard() {
   $('#panel').appendChild(box);
 }
 
+/* ===== طلب اشتراك جديد (من شاشة الدخول): بيوصل لحكاية إشعار وبيطلع بلوحة الشركة ===== */
+function signupForm() {
+  const root = $('#root');
+  root.innerHTML = `<form class="card login" id="sgf" style="max-width:460px"><div class="lbrand">${logoImg('lmark')}<div><div class="lname">${APP}</div><div class="muted" style="font-size:14px">حسابات وبضاعة المحل</div></div></div>
+    <h1 style="font-size:22px">اشتراك جديد</h1>
+    <p class="muted" style="margin:0">عبّي بياناتك، وبنتواصل معك على الجوال لنجهّزلك الحساب.</p>
+    <label>الاسم الرباعي<input name="owner_name" required autocomplete="name"></label>
+    <label>رقم الجوال<input name="phone" type="tel" inputmode="tel" dir="ltr" required placeholder="05xxxxxxxx" autocomplete="tel"></label>
+    <label>الإيميل (اختياري)<input name="email" type="email" dir="ltr" autocomplete="email"></label>
+    <label>اسم المحل<input name="business_name" required></label>
+    <label>نوع المحل<input name="business_type" list="sgT" placeholder="اختار أو اكتب"><datalist id="sgT">${TYPES.map(x => `<option value="${esc(x)}">`).join('')}</datalist></label>
+    <label>نظام الاشتراك<select name="plan"><option value="شهري">اشتراك شهري</option><option value="سنوي">اشتراك سنوي</option><option value="شراء كامل">شراء كامل للنظام</option></select></label>
+    <label>ملاحظات (اختياري)<textarea name="notes" rows="2"></textarea></label>
+    <button class="btn">ابعت الطلب</button>
+    <button type="button" class="linkb" id="sgBack">رجوع للدخول</button></form>`;
+  $('#sgBack').onclick = () => render();
+  $('#sgf').onsubmit = async e => {
+    e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)), btn = e.target.querySelector('.btn');
+    if (String(f.phone || '').replace(/\D/g, '').length < 9) return toast('اكتب رقم جوال صحيح');
+    btn.disabled = true;
+    try { await DB.signupRequest(f); } catch (err) { btn.disabled = false; return toast(isNetErr(err) ? 'ما في نت، جرّب كمان مرة' : err.message); }
+    root.innerHTML = `<div class="card login" style="text-align:center"><div class="lbrand" style="justify-content:center">${logoImg('lmark')}<div style="text-align:start"><div class="lname">${APP}</div></div></div>
+      <h1 style="font-size:22px;margin:4px 0">وصلنا طلبك ✓</h1>
+      <p class="muted" style="margin:0">بنتواصل معك على <bdi dir="ltr">${esc(f.phone)}</bdi> قريبًا لنجهّزلك حساب ${esc(f.business_name)}.</p>
+      <button class="btn ghost" id="sgOk">رجوع للدخول</button></div>`;
+    $('#sgOk').onclick = () => render();
+  };
+}
+const isNetErr = e => /failed to fetch|network|load failed/i.test(String(e && e.message || e));
+
 /* تفاصيل المشترك واشتراكه */
 function subCard() {
   const a = S.acct; if (!DB.LIVE || !a || !a.tenant) return;
@@ -1691,6 +1722,7 @@ const subBadge = t => {
 async function pCompany() {
   const p = $('#panel');
   p.innerHTML = '<div class="card muted">لحظة، عم نجيب المشتركين…</div>';
+  let REQ = []; try { REQ = await DB.vRequests(); } catch (e) {}
   try { VT = await DB.vTenants(); } catch (e) { p.innerHTML = `<div class="card" style="color:var(--bad)">ما قدرنا نجيب المشتركين: ${esc(e.message)}</div>`; return; }
   const act = VT.filter(t => t.active), soon = VT.filter(t => t.active && t.plan !== LIFE && t.days_left <= 7), off = VT.filter(t => !t.active);
   const pend = VT.reduce((s, t) => s + (t.devices || []).filter(d => !d.approved).length, 0);
@@ -1708,6 +1740,7 @@ async function pCompany() {
     </div>
     ${pend ? `<div class="alerts"><button class="al warn" data-pend="1">في ${pend} ${pend === 1 ? 'جهاز' : 'أجهزة'} بستنّى تفعيل</button></div>` : ''}
     ${off.length ? `<div class="alerts"><span class="al bad">${off.length} مشترك اشتراكه منتهي أو موقوف</span></div>` : ''}
+    ${REQ.length ? `<div class="card" style="margin:12px 0"><h2>طلبات اشتراك جديدة (${REQ.length})</h2><div class="grid1">${REQ.map(r => `<div class="sum" style="align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0"><span style="flex:1;min-width:200px"><b>${esc(r.business_name)}</b>${r.business_type ? ' <small class="muted">· ' + esc(r.business_type) + '</small>' : ''}<br><small class="muted">${esc(r.owner_name)} · <bdi dir="ltr">${esc(r.phone)}</bdi>${r.email ? ' · <bdi dir="ltr">' + esc(r.email) + '</bdi>' : ''} · ${esc(planName(r.plan))} · ${esc(fdate(r.created_at))}</small>${r.notes ? '<br><small>' + esc(r.notes) + '</small>' : ''}</span><span class="row" style="gap:6px"><button class="btn sm" data-rq="${esc(r.id)}">اعمله اشتراك</button><a class="btn sm ghost" href="tel:${esc(r.phone)}" style="text-decoration:none">اتصل</a><button class="btn sm ghost" data-rqx="${esc(r.id)}">احذف</button></span></div>`).join('')}</div></div>` : ''}
     <div class="stact" style="margin:12px 0"><button class="btn" id="vNew">+ مشترك جديد</button></div>
     <div class="vlist">${VT.length ? VT.map(t => {
       const dv = t.devices || [], ok = dv.filter(d => d.approved).length, wait = dv.length - ok;
@@ -1746,14 +1779,16 @@ async function pCompany() {
       if (v === 'paused' && !await ask(`توقف اشتراك «${t.name}»؟ النظام بيتسكّر عنده لحد ما تشغّله (بياناته بتضل محفوظة)`, 'وقّفه')) return;
       try { await DB.vStatus(t.id, v); toast('تمام ✓'); pCompany(); } catch (err) { toast(err.message); }
     }
+    if (b.dataset.rq) { const r = REQ.find(x => x.id === b.dataset.rq); if (r) tenantForm(null, { name: r.business_name, business_type: r.business_type, owner_name: r.owner_name, phone: r.phone, owner_email: r.email, plan: r.plan, req: r.id }); return; }
+    if (b.dataset.rqx) { if (!await ask('تحذف طلب الاشتراك؟', 'احذف')) return; try { await DB.vReqDone(b.dataset.rqx); pCompany(); } catch (err) { toast(err.message); } return; }
     if (b.dataset.ed) tenantForm(T(b.dataset.ed));
     if (b.dataset.acc) accForm(T(b.dataset.acc));
     if (b.dataset.dev) devForm(T(b.dataset.dev));
   };
 }
-function tenantForm(t) {
-  const n = !t; t = t || { name: '', business_type: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 1, notes: '' };
-  const TYPES = ['سوبرماركت', 'دخان وأراجيل', 'ملابس', 'أحذية', 'قطع سيارات', 'إكسسوارات', 'أدوات منزلية', 'خضار وفواكه', 'ملحمة', 'مخبز وحلويات', 'مطعم', 'صيدلية', 'مكتبة وقرطاسية', 'جوالات', 'مواد بناء'];
+const TYPES = ['سوبرماركت', 'دخان وأراجيل', 'ملابس', 'أحذية', 'قطع سيارات', 'إكسسوارات', 'أدوات منزلية', 'خضار وفواكه', 'ملحمة', 'مخبز وحلويات', 'مطعم', 'صيدلية', 'مكتبة وقرطاسية', 'جوالات', 'مواد بناء'];
+function tenantForm(t, pre) {
+  const n = !t; t = t || { name: '', business_type: '', owner_name: '', owner_email: '', phone: '', plan: 'شهري', price: '', starts_at: today(), ends_at: '', max_devices: 1, notes: '', ...(pre || {}) };
   const in30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
   open(`<h2>${n ? 'مشترك جديد' : 'تعديل: ' + esc(t.name)}</h2><form id="tf" class="grid1">
     <b>صاحب المصلحة</b>
@@ -1782,6 +1817,7 @@ function tenantForm(t) {
         try { const r = await DB.vAdmin({ op: 'add_user', tenant_id: tid, email: row.owner_email, password: String(f.get('pw') || '') }); toast(r.invited ? 'انضاف ✓ وبعتنا إيميل لصاحب المحل يختار كلمة السر' : 'انضاف ✓ والحساب جاهز'); }
         catch (err) { toast('المشترك انضاف، بس الحساب ما انعمل: ' + err.message); }
       } else toast('انحفظ ✓');
+      if (n && pre && pre.req) { try { await DB.vReqDone(pre.req); } catch (e) {} }
       close(); pCompany();
     } catch (err) { btn.disabled = false; toast(err.message); }
   };
