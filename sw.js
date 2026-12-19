@@ -1,5 +1,5 @@
 // ذاكرة بسيطة لملفات التطبيق: بيفتح بسرعة، وبيجيب آخر نسخة لما يكون في نت
-const CACHE = 'bayya3-v42';
+const CACHE = 'bayya3-v43';
 const SHELL = ['./', 'index.html', 'app.js', 'i18n.js', 'data.js', 'config.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'zxing.min.js', 'supabase.min.js', '591.supabase.js', 'fonts/plex-arabic-400.woff2', 'fonts/plex-latin-400.woff2', 'fonts/plex-arabic-500.woff2', 'fonts/plex-latin-500.woff2', 'fonts/plex-arabic-600.woff2', 'fonts/plex-latin-600.woff2', 'fonts/plex-arabic-700.woff2', 'fonts/plex-latin-700.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

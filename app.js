@@ -1274,8 +1274,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.4';
-const APP_LABEL = '1.1.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.5';
+const APP_LABEL = '1.1.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1804,8 +1804,25 @@ function tenantSheet(t, act) {
       <button class="btn ghost" data-acc="${esc(t.id)}">الحساب وكلمة السر</button>
       <button class="btn ghost" data-dev="${esc(t.id)}">الأجهزة</button>
       <button class="btn ghost" data-st="${esc(t.id)}" data-v="${t.status === 'paused' ? 'active' : 'paused'}" style="${t.status === 'paused' ? '' : 'color:var(--bad)'}">${t.status === 'paused' ? 'شغّل الاشتراك' : 'وقّف الاشتراك'}</button>
-    </div>`, true);
-  $('#mod').onclick = e => { const b = e.target.closest('button[data-ext],button[data-ed],button[data-acc],button[data-dev],button[data-st]'); if (b) act(b); };
+    </div>
+    <button class="btn ghost delb" data-del="${esc(t.id)}" style="width:100%;margin-top:14px">احذف المشترك</button>`, true);
+  $('#mod').onclick = e => { const b = e.target.closest('button[data-ext],button[data-ed],button[data-acc],button[data-dev],button[data-st]'); if (b) act(b); if (e.target.closest('[data-del]')) delTenant(t); };
+}
+/* حذف مشترك نهائيًا: لازم يكتب اسم المحل عشان ما ينحذف بالغلط */
+function delTenant(t) {
+  open(`<h2 style="color:var(--bad)">حذف «${esc(t.name)}» نهائيًا</h2>
+    <p>رح ينمسح المحل وكل بياناته: الأصناف، المبيعات، الديون، الشيكات، والحساب تبعه. <b>ما بيرجع.</b></p>
+    <p class="muted" style="margin:0 0 8px">إذا بدّك توقّفه بس وتضل بياناته محفوظة، استعمل «وقّف الاشتراك» بداله.</p>
+    <form id="dtf" class="grid1"><label>اكتب اسم المحل للتأكيد: <b>${esc(t.name)}</b><input name="n" autocomplete="off" required></label>
+    <div class="row"><button class="btn" style="background:var(--bad)" disabled>احذف نهائيًا</button><button type="button" class="btn ghost" data-x>إلغاء</button></div></form>`);
+  const f = $('#dtf'), btn = f.querySelector('.btn');
+  f.n.oninput = () => { btn.disabled = f.n.value.trim() !== String(t.name).trim(); };
+  f.onsubmit = async e => {
+    e.preventDefault(); if (f.n.value.trim() !== String(t.name).trim()) return;
+    btn.disabled = true; btn.textContent = 'عم نحذف…';
+    try { await DB.vAdmin({ op: 'delete_tenant', tenant_id: t.id }); close(); toast('انحذف «' + t.name + '» ✓'); pCompany(); }
+    catch (err) { btn.disabled = false; btn.textContent = 'احذف نهائيًا'; toast(err.message); }
+  };
 }
 const TYPES = ['سوبرماركت', 'دخان وأراجيل', 'ملابس', 'أحذية', 'قطع سيارات', 'إكسسوارات', 'أدوات منزلية', 'خضار وفواكه', 'ملحمة', 'مخبز وحلويات', 'مطعم', 'صيدلية', 'مكتبة وقرطاسية', 'جوالات', 'مواد بناء'];
 function tenantForm(t, pre) {

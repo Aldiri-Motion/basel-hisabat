@@ -74,6 +74,14 @@ Deno.serve(async req => {
       await sb.auth.admin.deleteUser(uid);
       return J({ ok: true });
     }
+    if (b.op === "delete_tenant") { // حذف مشترك نهائيًا: المحل وكل بياناته وحساباته
+      const tid = String(b.tenant_id || "");
+      if (!tid) return J({ error: "مين المشترك؟" }, 400);
+      const { data: uids, error } = await sb.rpc("admin_tenant_purge", { tid });
+      if (error) return J({ error: error.message }, 400);
+      for (const uid of (uids || []) as string[]) { if (uid !== me.id) await sb.auth.admin.deleteUser(uid); }
+      return J({ ok: true });
+    }
     return J({ error: "op" }, 400);
   } catch (e) { return J({ error: String((e as Error).message || e) }, 500); }
 });
