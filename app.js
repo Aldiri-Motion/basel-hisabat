@@ -637,6 +637,48 @@ async function camScan(onCode, once = true) {
 }
 async function scan(onCode) { return camScan(onCode, false); }
 
+/* ===== تصوير من جوا بيّاع =====
+   تطبيق الأندرويد بيفتح الاستوديو بدل الكاميرا لما نكبس «صوّر». فأي خانة صورة فيها capture
+   بنفتحلها كاميرا بيّاع: بتصوّر، بتشوف الصورة، وبتستعملها. وفي زر «من الاستوديو» إذا بدك صورة جاهزة. */
+let phStream = null;
+function phStop() { if (phStream) phStream.getTracks().forEach(t => t.stop()); phStream = null; const o = document.getElementById('phOv'); if (o) o.remove(); }
+async function snapPhoto(inp) {
+  phStop();
+  const ov = document.createElement('div'); ov.id = 'phOv'; ov.className = 'phOv';
+  ov.innerHTML = `<div class="phTop"><button type="button" class="btn ghost sm" id="phX">سكّر</button><button type="button" class="btn ghost sm" id="phG">من الاستوديو</button></div>
+    <div class="phV"><video id="phVid" playsinline muted autoplay></video><img id="phImg" alt="" hidden></div>
+    <div class="phBar"><button type="button" class="phShot" id="phS" aria-label="صوّر"></button><div class="phDone hide" id="phD"><button type="button" class="btn ghost" id="phR">صوّر كمان مرة</button><button type="button" class="btn" id="phU">استعمل الصورة</button></div></div>
+    <p class="phMsg" id="phM">لحظة، عم نفتح الكاميرا…</p>`;
+  document.body.appendChild(ov);
+  const v = $('#phVid'); let blob = null;
+  $('#phX').onclick = phStop;
+  $('#phG').onclick = () => { phStop(); inp.removeAttribute('capture'); inp.dataset.native = '1'; inp.click(); setTimeout(() => { inp.setAttribute('capture', 'environment'); }, 1500); };
+  try {
+    phStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if (!document.getElementById('phOv')) return phStop();
+    camFocus(phStream); v.srcObject = phStream; await v.play(); $('#phM').textContent = '';
+  } catch (e) { $('#phM').textContent = e && e.name === 'NotAllowedError' ? 'لازم تسمح للكاميرا — أو اختار من الاستوديو' : 'ما قدرنا نفتح الكاميرا — اختار من الاستوديو'; $('#phS').disabled = true; return; }
+  $('#phS').onclick = async () => {
+    const w = v.videoWidth, h = v.videoHeight; if (!w) return; const k = Math.min(1, 1600 / Math.max(w, h));
+    const cv = document.createElement('canvas'); cv.width = Math.round(w * k); cv.height = Math.round(h * k); cv.getContext('2d').drawImage(v, 0, 0, cv.width, cv.height);
+    blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.86)); if (!blob) return;
+    $('#phImg').src = URL.createObjectURL(blob); $('#phImg').hidden = false; v.hidden = true; $('#phS').classList.add('hide'); $('#phD').classList.remove('hide');
+  };
+  $('#phR').onclick = () => { blob = null; $('#phImg').hidden = true; v.hidden = false; $('#phS').classList.remove('hide'); $('#phD').classList.add('hide'); };
+  $('#phU').onclick = () => {
+    if (!blob) return; const file = new File([blob], 'photo-' + Date.now() + '.jpg', { type: 'image/jpeg' });
+    phStop();
+    try { const dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files; } catch (e) { toast('حدّث المتصفح، أو اختار الصورة من الاستوديو'); return; }
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+}
+document.addEventListener('click', e => {
+  const inp = e.target.closest && e.target.closest('input[type=file][capture]'); if (!inp) return;
+  if (inp.dataset.native) { delete inp.dataset.native; return; }
+  if (!hasCamera()) return;
+  e.preventDefault(); snapPhoto(inp);
+}, true);
+
 /* بندوّر على اسم وصورة الصنف من الباركود (قاعدة بيانات مفتوحة ومجانية) */
 async function lookupBarcode(code) {
   if (!/^\d{8,14}$/.test(code)) return null;
@@ -1588,8 +1630,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.7.1';
-const APP_LABEL = '1.6.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.7.2';
+const APP_LABEL = '1.6.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
