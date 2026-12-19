@@ -13,7 +13,7 @@ const PH = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://w
 
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 const fq = n => String(Math.round((+n || 0) * 1000) / 1000);
-const bcKey = c => String(c || '').trim().replace(/^0+(?=\d)/, '');
+const bcKey = c => String(c || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).trim().replace(/^0+(?=\d)/, '');
 const sameBc = (a, b) => !!a && !!b && bcKey(a) === bcKey(b);
 /* التعبئة: صنف بينباع بالباكيت وبيجي بكروز (فيه مثلًا ١٠ باكيت). المخزون دايمًا بالوحدة الصغيرة */
 const BIG_UNITS = ['كروز', 'كرتونة', 'شدّة', 'صندوق', 'طرد', 'درزن'];
@@ -331,7 +331,7 @@ function pHome() {
   const exp30 = prods.filter(p => p.expiry && daysTo(p.expiry) <= 30 && p.stock > 0).sort((a, b) => a.expiry.localeCompare(b.expiry));
   const cmp = S.shop === 'all' ? `<div class="card" style="margin-bottom:12px"><h2>مقارنة المحلين</h2><div class="scroll"><table class="t"><thead><tr><th>المحل</th><th class="n">المبيعات</th><th class="n">صافي الربح</th><th class="n">المدخلات</th><th class="n">المخرجات</th></tr></thead><tbody>
       ${S.shops.map(s => { const k = calc(S.period, s.id); return `<tr><td><b>${esc(s.name)}</b></td><td class="n">${esc(money(k.salesT))}</td><td class="n"><b>${esc(money(k.profit))}</b></td><td class="n">${esc(money(k.inn))}</td><td class="n">${esc(money(k.out))}</td></tr>`; }).join('')}</tbody></table></div></div>` : '';
-  $('#panel').innerHTML = alertsBar() + periodChips() + `
+  $('#panel').innerHTML = quickSaleBox() + alertsBar() + periodChips() + `
     <div class="kpis">
       <div class="card kpi big"><div class="l">صافي الربح</div><div class="v">${esc(money(c.profit))}</div><div class="s">المبيعات − تكلفة البضاعة − المصاريف</div></div>
       <div class="card kpi"><div class="l">المبيعات</div><div class="v">${esc(money(c.salesT))}</div><div class="s">${c.count} فاتورة${c.cardSales ? ' · فيزا ' + esc(money(c.cardSales)) : ''} · دين ${esc(money(c.debtSales))}</div></div>
@@ -355,6 +355,7 @@ function pHome() {
       ${exp30.length ? `<div class="card"><h2>تواريخ انتهاء قريبة</h2>${exp30.map(p => { const d = daysTo(p.expiry); return `<div class="sum"><span>${esc(p.name)}</span><b style="color:${d <= 7 ? 'var(--bad)' : 'inherit'}">${d < 0 ? 'منتهي' : d === 0 ? 'بينتهي اليوم' : d === 1 ? 'بينتهي بكرة' : d === 2 ? 'بعد يومين' : d <= 10 ? 'بعد ' + d + ' أيام' : 'بعد ' + d + ' يوم'}</b></div>`; }).join('')}</div>` : ''}
     </div>`;
   bindPeriod(pHome);
+  bindQuickSale(pHome);
 }
 
 
@@ -503,7 +504,7 @@ function salesDay() {
   };
   upd();
   $('#dt').oninput = e => { const i = e.target.closest('[data-dq]'); if (i) { S.dayQty[i.dataset.dq] = i.value; upd(); } };
-  $('#dq').oninput = e => { const q = e.target.value.trim(); $$('#dt tr[data-row]').forEach(r => r.classList.toggle('hide', !!q && !r.dataset.name.includes(q))); $$('#dt tr.ch').forEach(r => r.classList.toggle('hide', !!q)); };
+  $('#dq').oninput = e => { const q = e.target.value.trim(); $$('#dt tr[data-row]').forEach(r => r.classList.toggle('hide', !!q && !hasQ(r.dataset.name, q))); $$('#dt tr.ch').forEach(r => r.classList.toggle('hide', !!q)); };
   $('#dsave').onclick = async () => {
     const items = prods.filter(p => +S.dayQty[p.id] > 0).map(p => ({ product_id: p.id, qty: +S.dayQty[p.id] }));
     if (!items.length) return toast('اكتب كمية لصنف واحد على الأقل');
@@ -551,11 +552,77 @@ function parseSale(text, prods) {
     const lo = looseOf(best), pk = pkOf(best);
     if (amount) out.push({ p: best, mode: 'amount', amount });
     else if (kind === 'loose' && lo) out.push({ p: best, mode: 'loose', qty: Math.max(1, Math.round(qty || 1)) });
-    else if (kind === 'loose') bad.push(seg + ' («' + best.name + '» ما إله بيع فرط)');
+    else if (kind === 'loose') out.push({ p: best, mode: 'loose', qty: Math.max(1, Math.round(qty || 1)), setup: true });
     else if (kind === 'pk' && pk) out.push({ p: best, qty: (qty || 1) * pk.n });
     else out.push({ p: best, qty: qty || 1 });
   }
   return { out, bad };
+}
+/* ===== بيعة سريعة من الواجهة الرئيسية: بتكتبها وبتنسجل لحالها =====
+   «٣ سجاير وينستون» → بيعة كاش. «باكيت مالبورو دين على أبو أحمد» → دين على الزبون. «فيزا» → فيزا.
+   بعد ما تنسجل بيطلع «تراجع» إذا صار غلط */
+const parsedItem = x => x.mode === 'amount' ? { product_id: x.p.id, mode: 'amount', amount: r2(x.amount) } : x.mode === 'loose' ? { product_id: x.p.id, mode: 'loose', qty: Math.round(x.qty) } : { product_id: x.p.id, qty: x.qty };
+const parsedDesc = x => x.mode === 'amount' ? `${x.p.name} بـ${money(x.amount)}` : x.mode === 'loose' ? `${fq(x.qty)} ${(looseOf(x.p) || {}).u || ''} ${x.p.name}` : `${qtyTxt(x.p, x.qty)} ${x.p.name}`;
+function payOf(text, custs) {
+  let t = ' ' + arNorm(text) + ' ', method = 'cash', cust = null;
+  if (/ (فيزا|بطاقه|فيسا|visa) /.test(t)) { method = 'card'; t = t.replace(/ (بال)?(فيزا|بطاقه|فيسا|visa) /g, ' '); }
+  const debt = / (دين|ديون|ع ?الحساب|على الحساب|عالحساب) /.test(t);
+  const C = custs.map(c => ({ c, n: arNorm(c.name) })).filter(c => c.n.length > 1).sort((a, b) => b.n.length - a.n.length);
+  const hit = C.find(c => t.includes(' ' + c.n + ' ') || t.includes(' ل' + c.n + ' ') || t.includes(' ع' + c.n + ' '));
+  if (debt || hit) { t = t.replace(/ (دين|ديون|ع ?الحساب|على الحساب|عالحساب) /g, ' ').replace(/ (على|عند|لـ?) /g, ' '); }
+  if (hit) { cust = hit.c; t = t.replace(' ل' + hit.n + ' ', ' ').replace(' ع' + hit.n + ' ', ' ').replace(' ' + hit.n + ' ', ' '); }
+  if (debt) method = 'debt';
+  return { t: t.trim(), method, cust, debt };
+}
+let qsMsg = '', qsOid = null;
+const quickSaleBox = () => S.shop === 'all' ? '' : `<form class="card qsale" id="qsF"><label for="qsIn"><b>سجّل بيعة</b> <small class="muted">اكتبها وبتنسجل لحالها</small></label>
+  <div class="saytxt"><input id="qsIn" autocomplete="off" placeholder="مثلًا: ٣ سجاير وينستون، معسل بعشرة"><button class="btn">سجّل</button></div>
+  <div class="sayR" id="qsR">${qsMsg}</div></form>`;
+function bindQuickSale(again) {
+  const F = $('#qsF'); if (!F) return;
+  F.onclick = async e => {
+    if (!e.target.closest('#qsUndo') || !qsOid) return;
+    const o = A.orders.find(x => x.id === qsOid);
+    try { if (o && o.status !== 'cancelled') await DB.cancelSale(qsOid); await DB.del('orders', qsOid); qsOid = null; qsMsg = '<span class="muted">انشالت البيعة ✓</span>'; await refresh(); await loadData(); again(); } catch (err) { toast(err.message); }
+  };
+  F.onsubmit = async e => {
+    e.preventDefault(); const raw = $('#qsIn').value.trim(); if (!raw) return;
+    const prods = S.prods.filter(p => p.shop_id === S.shop && p.active), custs = A.custs.filter(c => c.shop_id === S.shop);
+    const pay = payOf(raw, custs);
+    if (pay.debt && !pay.cust) { $('#qsR').innerHTML = '<span class="no">على مين الدين؟ اكتب اسم الزبون زي ما هو محفوظ</span>'; return; }
+    const r = parseSale(pay.t, prods);
+    if (r.bad.length) { $('#qsR').innerHTML = `<span class="no">ما عرفت: ${r.bad.map(esc).join('، ')} — ما سجلت إشي. اكتب اسم الصنف زي ما هو محفوظ</span>`; return; }
+    if (!r.out.length) return;
+    const need = r.out.filter(x => x.setup);
+    const go = async () => {
+      const b = F.querySelector('.btn'); b.disabled = true;
+      try {
+        const o = await DB.posSale({ shop_id: S.shop, items: r.out.map(parsedItem), discount: 0, method: pay.method, customer_id: pay.cust ? pay.cust.id : null, source: 'pos' });
+        saleFx(); qsOid = o.id;
+        qsMsg = `<span class="ok">✓ بيعة #${esc(o.number)}: ${r.out.map(x => esc(parsedDesc(x))).join('، ')} · <b>${esc(money(o.total))}</b> ${pay.method === 'debt' ? 'دين على ' + esc(pay.cust.name) : pay.method === 'card' ? 'فيزا' : 'كاش'}</span> <button type="button" class="linkb" id="qsUndo">تراجع</button>`;
+        await refresh(); await loadData(); again();
+      } catch (err) { b.disabled = false; toast(err.message); }
+    };
+    const next = () => { const x = need.shift(); if (!x) return go(); looseSetup(x.p, () => { x.setup = false; next(); }); };
+    next();
+  };
+}
+/* تفعيل البيع الفرط لصنف من الكاشير مباشرة */
+function looseSetup(p, done) {
+  const d = preset().lo || { u: 'حبة', n: 10 };
+  open(`<h2>${esc(p.name)} بالفرط</h2><p class="muted" style="margin-top:0">هاد الصنف لسا ما إله بيع فرط. عبّي هالتنتين مرة وحدة، وبعدها بيصير يبيع فرط لحاله.</p>
+    <form id="lsf" style="display:grid;gap:10px"><div class="grid2"><label>اسم الحبة<input name="u" value="${esc(d.u)}"></label><label>كم ${esc(d.u)} بالـ${esc(p.unit || 'حبة')}؟<input name="n" type="number" inputmode="numeric" min="2" step="1" value="${d.n}" required></label></div>
+      <label>سعر الـ${esc(d.u)} لما تبيعها فرط<input name="pr" type="number" inputmode="decimal" step="0.01" min="0.01" required class="bigin" placeholder="مثلًا: 1.5"></label>
+      <p class="muted" style="margin:0;font-size:13px">سعر الـ${esc(p.unit || 'حبة')}: ${esc(money(p.price))}</p>
+      <div class="row"><button class="btn">احفظ وضيف</button><button type="button" class="btn ghost" data-x>سكّر</button></div></form>`);
+  setTimeout(() => { try { $('#lsf [name=pr]').focus(); } catch (e) {} }, 60);
+  $('#lsf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, lo = { u: f.u.value.trim() || 'حبة', n: Math.round(+f.n.value || 0), price: r2(+f.pr.value || 0) };
+    if (lo.n < 2 || lo.price <= 0) return toast('عبّي العدد والسعر');
+    const b = f.querySelector('.btn'); b.disabled = true;
+    try { const ex = { ...(p.extra || {}), loose: lo }; await DB.put('products', p.id, { extra: ex }); p.extra = ex; const sp = S.prods.find(x => x.id === p.id); if (sp) sp.extra = ex; close(); toast('تمام ✓ صار ' + p.name + ' يبيع فرط'); done(lo); }
+    catch (err) { b.disabled = false; toast(err.message); }
+  };
 }
 /* بيع بالمبلغ: الزبون بيقول «بعشرة» وبيّاع بيحسب الكمية */
 function amountAsk(p, done) {
@@ -583,7 +650,7 @@ function salesPos() {
       <button class="btn" id="done" style="width:100%;margin-top:12px;min-height:54px;font-size:18px">أتمم البيعة</button>
       <button class="btn ghost sm" id="clr" style="width:100%;margin-top:8px">فاتورة جديدة</button></div></div>`;
   const prods = S.prods.filter(p => p.shop_id === S.shop && p.active);
-  const tiles = () => { const q = $('#bc').value.trim(); const L = prods.filter(p => !q || pText(p).includes(q) || sameBc(p.barcode, q)).slice(0, 30); $('#tiles').innerHTML = L.map(p => { const lo = looseOf(p), am = amtOk(p); return `<div class="tilew"><button class="tile" data-add="${esc(p.id)}"><img src="${esc(img(p))}" alt=""><span>${esc(p.name)}</span><b class="price">${esc(money(p.price))}</b></button>${lo || am ? `<div class="tch">${lo ? `<button type="button" data-loose="${esc(p.id)}">${esc(lo.u)} ${esc(money(lo.price))}</button>` : ''}${am ? `<button type="button" data-amt="${esc(p.id)}">بالمبلغ</button>` : ''}</div>` : ''}</div>`; }).join('') || '<div class="empty">ما في صنف بهاد الاسم</div>'; };
+  const tiles = () => { const q = $('#bc').value.trim(); const L = prods.filter(p => !q || hasQ(pText(p), q) || sameBc(p.barcode, q)).slice(0, 30); $('#tiles').innerHTML = L.map(p => { const lo = looseOf(p), am = amtOk(p); return `<div class="tilew"><button class="tile" data-add="${esc(p.id)}"><img src="${esc(img(p))}" alt=""><span>${esc(p.name)}</span><b class="price">${esc(money(p.price))}</b></button>${lo || am ? `<div class="tch">${lo ? `<button type="button" data-loose="${esc(p.id)}">${esc(lo.u)} ${esc(money(lo.price))}</button>` : ''}${am ? `<button type="button" data-amt="${esc(p.id)}">بالمبلغ</button>` : ''}</div>` : ''}</div>`; }).join('') || '<div class="empty">ما في صنف بهاد الاسم</div>'; };
   const lineT = l => l.mode === 'amount' ? +l.amount || 0 : l.price * l.qty;
   const total = () => { const sub = S.ticket.reduce((s, l) => s + lineT(l), 0); return sub - Math.min(sub, +S.tDisc || 0); };
   const draw = () => { $('#tl').innerHTML = S.ticket.length ? S.ticket.map((l, i) => `<div class="tline"><div><b>${esc(l.name)}</b><div class="muted" style="font-size:13px">${l.mode === 'amount' ? `بالمبلغ · ${esc(fq(Math.round(l.amount / l.price * 1000) / 1000))} ${esc(l.unit)}` : `${esc(money(l.price))} / ${esc(l.unit)}${l.mode === 'loose' ? ' · فرط' : ''}`}${l.pk && !l.mode ? ` · <button type="button" class="linkb" data-pkadd="${i}">+ ${esc(l.pk.u)} (${l.pk.n})</button>${l.qty >= l.pk.n ? ` · ${esc(qtyTxt({ unit: l.unit, extra: { pk: l.pk } }, l.qty))}` : ''}` : ''}</div></div>${l.mode === 'amount' ? `<input type="number" min="0" step="0.5" inputmode="decimal" value="${fq(l.amount)}" data-a="${i}" aria-label="المبلغ">` : `<input type="number" min="0" step="${WEIGHT.includes(l.unit) ? 0.1 : 1}" value="${fq(l.qty)}" data-q="${i}" aria-label="الكمية">`}<b class="price">${esc(money(lineT(l)))}</b><button data-rm="${i}" aria-label="شيل">×</button></div>`).join('') : '<p class="muted">امسح باركود أو اكبس على صنف عشان ينضاف</p>'; $('#ttot').textContent = money(total()); };
@@ -595,17 +662,21 @@ function salesPos() {
   $('#bc').onkeydown = e => {
     if (e.key !== 'Enter') return; e.preventDefault();
     const q = $('#bc').value.trim(); if (!q) return;
-    const p = prods.find(x => sameBc(x.barcode, q)) || (prods.filter(x => x.name.includes(q)).length === 1 ? prods.find(x => x.name.includes(q)) : null);
+    const p = prods.find(x => sameBc(x.barcode, q)) || (prods.filter(x => hasQ(x.name, q)).length === 1 ? prods.find(x => hasQ(x.name, q)) : null);
     if (p) { add(p); $('#bc').value = ''; tiles(); } else if (/^\d{4,}$/.test(q)) { $('#bc').value = ''; tiles(); newFromScan(q); } else toast('ما لقينا هاد الصنف، اكبس عليه من تحت');
   };
   $('#sayF').onsubmit = e => {
     e.preventDefault(); const t = $('#say').value.trim(); if (!t) return;
-    const r = parseSale(t, prods);
+    const r = parseSale(t, prods), need = r.out.filter(x => x.setup);
+    r.out = r.out.filter(x => !x.setup);
     r.out.forEach(x => { if (x.mode === 'amount') S.ticket.push({ id: x.p.id, mode: 'amount', name: x.p.name, unit: x.p.unit || 'حبة', price: x.p.price, amount: x.amount, qty: 1 }); else if (x.mode === 'loose') { const lo = looseOf(x.p), l = S.ticket.find(y => y.id === x.p.id && y.mode === 'loose'); if (l) l.qty += x.qty; else S.ticket.push({ id: x.p.id, mode: 'loose', name: x.p.name, unit: lo.u, price: lo.price, qty: x.qty }); } else { const l = S.ticket.find(y => y.id === x.p.id && !y.mode); if (l) l.qty = Math.round((l.qty + x.qty) * 1000) / 1000; else S.ticket.push({ id: x.p.id, name: x.p.name, unit: x.p.unit || 'حبة', price: x.p.price, qty: x.qty, pk: pkOf(x.p) }); } });
     draw();
     const desc = x => x.mode === 'amount' ? `${x.p.name} بـ${money(x.amount)}` : x.mode === 'loose' ? `${fq(x.qty)} ${looseOf(x.p).u} ${x.p.name}` : `${qtyTxt(x.p, x.qty)} ${x.p.name}`;
     $('#sayR').innerHTML = (r.out.length ? `<span class="ok">✓ انضاف: ${r.out.map(x => esc(desc(x))).join('، ')}</span>` : '') + (r.bad.length ? `<span class="no">ما عرفت: ${r.bad.map(esc).join('، ')} — اكتب اسم الصنف زي ما هو محفوظ</span>` : '');
     if (!r.bad.length) $('#say').value = '';
+    // صنف ما إله بيع فرط لسا: منسأله مرة وحدة كم سيجارة بالباكيت وسعرها، ومنكمّل
+    const next = () => { const x = need.shift(); if (!x) return; looseSetup(x.p, lo => { const l = S.ticket.find(y => y.id === x.p.id && y.mode === 'loose'); if (l) l.qty += x.qty; else S.ticket.push({ id: x.p.id, mode: 'loose', name: x.p.name, unit: lo.u, price: lo.price, qty: x.qty }); draw(); tiles(); $('#sayR').insertAdjacentHTML('beforeend', `<span class="ok">✓ انضاف: ${esc(fq(x.qty) + ' ' + lo.u + ' ' + x.p.name)}</span>`); next(); }); };
+    next();
   };
   $('#tiles').onclick = e => {
     const b = e.target.closest('[data-add]'), lb = e.target.closest('[data-loose]'), ab = e.target.closest('[data-amt]');
@@ -1184,7 +1255,7 @@ function pDebts() {
   $('#panel').innerHTML = `<div class="kpis" style="grid-template-columns:minmax(0,1fr)"><div class="card kpi big"><div class="l">مجموع الديون على زباين ${esc(shopName(S.shop))}</div><div class="v">${esc(money(tot))}</div></div></div>
     <form class="row" id="cf" style="margin-bottom:14px"><input name="name" required placeholder="اسم زبون جديد" style="flex:2;min-width:160px"><input name="phone" inputmode="tel" placeholder="جواله" style="flex:1;min-width:120px"><button class="btn">ضيف</button></form>
     <input id="cq" type="search" placeholder="دوّر على زبون" style="margin-bottom:10px"><div class="list" id="clist"></div>`;
-  const draw = () => { const q = $('#cq').value.trim(); const R = L.filter(c => !q || c.name.includes(q) || (c.phone || '').includes(q)); $('#clist').innerHTML = R.length ? R.map(c => `<button class="it" style="grid-template-columns:minmax(0,1fr) auto;text-align:start;width:100%" data-cu="${esc(c.id)}"><div><div class="t">${esc(c.name)}</div><div class="s">${esc(c.phone || 'بدون رقم')}</div></div><b class="price" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${c.b > 0 ? 'عليه ' : c.b < 0 ? 'إله ' : ''}${esc(money(Math.abs(c.b)))}</b></button>`).join('') : '<div class="empty">ما في زباين</div>'; };
+  const draw = () => { const q = $('#cq').value.trim(); const R = L.filter(c => !q || hasQ(c.name, q) || (c.phone || '').includes(q)); $('#clist').innerHTML = R.length ? R.map(c => `<button class="it" style="grid-template-columns:minmax(0,1fr) auto;text-align:start;width:100%" data-cu="${esc(c.id)}"><div><div class="t">${esc(c.name)}</div><div class="s">${esc(c.phone || 'بدون رقم')}</div></div><b class="price" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${c.b > 0 ? 'عليه ' : c.b < 0 ? 'إله ' : ''}${esc(money(Math.abs(c.b)))}</b></button>`).join('') : '<div class="empty">ما في زباين</div>'; };
   draw(); $('#cq').oninput = draw;
   $('#cf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('customers', { shop_id: S.shop, name: f.name.trim(), phone: f.phone.trim() }); await loadData(); pDebts(); toast('انضاف الزبون'); };
   $('#clist').onclick = e => { const b = e.target.closest('[data-cu]'); if (b) custSheet(b.dataset.cu); };
@@ -1252,7 +1323,7 @@ function pCreds() {
   $('#panel').innerHTML = `<div class="kpis"><div class="card kpi big"><div class="l">مجموع الباقي عليك للتجار</div><div class="v">${esc(money(tot))}</div></div><div class="card kpi"><div class="l">شيكات طالعة لسا ما انصرفت</div><div class="v">${esc(money(chq))}</div></div></div>
     <form class="row" id="crf" style="margin-bottom:14px"><input name="name" required placeholder="اسم تاجر جديد (مورد، شركة، شخص)" style="flex:2;min-width:160px"><input name="phone" inputmode="tel" placeholder="جواله" style="flex:1;min-width:120px"><button class="btn">ضيف</button></form>
     <input id="crq" type="search" placeholder="دوّر على تاجر" style="margin-bottom:10px"><div class="list" id="crlist"></div>`;
-  const draw = () => { const q = $('#crq').value.trim(); const R = L.filter(c => !q || c.name.includes(q) || (c.phone || '').includes(q));
+  const draw = () => { const q = $('#crq').value.trim(); const R = L.filter(c => !q || hasQ(c.name, q) || (c.phone || '').includes(q));
     $('#crlist').innerHTML = R.length ? R.map(c => `<button class="it" style="grid-template-columns:minmax(0,1fr) auto;text-align:start;width:100%" data-cr="${esc(c.id)}"><div><div class="t">${esc(c.name)}</div><div class="s">${esc(c.phone || c.note || 'بدون رقم')}</div></div><b class="price" style="color:${c.b > 0 ? 'var(--bad)' : 'var(--ok)'}">${c.b > 0 ? 'باقي عليّ ' + esc(money(c.b)) : c.b < 0 ? 'إلي عنده ' + esc(money(-c.b)) : 'خالص ✓'}</b></button>`).join('') : '<div class="empty">ما في تجار لسا. ضيف أول واحد فوق.</div>'; };
   draw(); $('#crq').oninput = draw;
   $('#crf').onsubmit = async e => { e.preventDefault(); const f = Object.fromEntries(new FormData(e.target)); await DB.add('creditors', { shop_id: S.shop, name: f.name.trim(), phone: f.phone.trim(), note: '' }); await loadData(); pCreds(); toast('انضاف التاجر'); };
@@ -1567,7 +1638,7 @@ function pStock() {
     <div class="stl" id="stT"></div>`;
   const draw = () => {
     const q = stockQ.trim();
-    const L = all.filter(p => (stockF === 'all' || state(p) === stockF) && (!q || pText(p).includes(q))).sort((x, y) => x.stock - y.stock);
+    const L = all.filter(p => (stockF === 'all' || state(p) === stockF) && (!q || hasQ(pText(p), q))).sort((x, y) => x.stock - y.stock);
     const stName = { out: 'خلص', low: 'قرّب يخلص', ok: 'متوفر' };
     const rowOf = (p, catName) => { const st = state(p), sub = [catName, pExtra(p)].filter(Boolean).join(' · '); return `<div class="sti s-${st}">
         <img class="sti-i" src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}">
@@ -1772,8 +1843,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.8.1';
-const APP_LABEL = '1.7.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.9.0';
+const APP_LABEL = '1.8'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -2018,7 +2089,7 @@ function pProducts() {
     const q = $('#pq').value.trim();
     const all = S.prods.filter(p => p.shop_id === S.shop), groups = catGroups(all);
     if (!all.length) { $('#plist').innerHTML = '<div class="card empty">ما في أصناف لسا. اكبس «+ صنف جديد» وضيف أول صنف</div>'; return; }
-    if (q) { const L = all.filter(p => pText(p).includes(q)).sort(byNameAr); $('#plist').innerHTML = L.length ? `<div class="stl-list">${L.map(p => row(p, (S.cats.find(c => c.id === p.category_id) || {}).name || '')).join('')}</div>` : '<div class="card empty">ما في صنف بهاد الاسم</div>'; return; }
+    if (q) { const L = all.filter(p => hasQ(pText(p), q)).sort(byNameAr); $('#plist').innerHTML = L.length ? `<div class="stl-list">${L.map(p => row(p, (S.cats.find(c => c.id === p.category_id) || {}).name || '')).join('')}</div>` : '<div class="card empty">ما في صنف بهاد الاسم</div>'; return; }
     const g = prCat === null ? null : groups.find(x => x.id === prCat);
     if (!g) { prCat = null; $('#plist').innerHTML = catTiles(groups); return; }
     $('#plist').innerHTML = catHead(g) + (g.L.length ? `<div class="stl-list">${g.L.slice().sort(byNameAr).map(p => row(p)).join('')}</div>` : '<div class="card empty">ما في أصناف بهاي المجموعة لسا.</div>');
@@ -2048,7 +2119,13 @@ const GENERAL = { k: 'general', units: UNITS, unit: 'حبة', cats: [], f: ['exp
 const XF = { part_no: 'رقم القطعة', car: 'لأي سيارة (الماركة والموديل)', sci: 'الاسم العلمي', batch: 'رقم التشغيلة', size: 'المقاس', color: 'اللون', serial: 'الرقم التسلسلي (IMEI)' };
 const bizType = () => DB.LIVE ? ((S.acct && S.acct.business_type) || '') : lsGet('bayya3_demo_type') || '';
 const preset = () => { const t = bizType(); return PRESETS.find(x => x.m.test(t)) || GENERAL; };
-const pText = p => [p.name, p.barcode, ...Object.values(p.extra || {}).filter(v => typeof v === 'string')].join(' '); // البحث بيشمل رقم القطعة والاسم العلمي…
+const pText = p => [p.name, p.barcode, ...Object.values(p.extra || {}).filter(v => typeof v === 'string')].join(' ');
+const hasQ = (txt, q) => arNorm(txt).includes(arNorm(q));
+/* الأرقام العربية (٠١٢٣) بخانات الأرقام: منحوّلها لإنجليزي لحالها، عشان المتصفح ما يرفضها */
+document.addEventListener('beforeinput', e => {
+  const el = e.target; if (!el || el.tagName !== 'INPUT' || el.type !== 'number' || !e.data || !/[٠-٩۰-۹٫]/.test(e.data)) return;
+  e.preventDefault(); el.value = (el.value || '') + arN(e.data); el.dispatchEvent(new Event('input', { bubbles: true }));
+}, true); // البحث بيشمل رقم القطعة والاسم العلمي…
 const pExtra = p => { const e = p.extra || {}; return Object.keys(XF).filter(k => e[k]).map(k => XF[k].split(' (')[0] + ': ' + e[k]).join(' · '); };
 /* أول مرة المحل بيفتح وهو فاضي: بنحطله تصنيفات نوعه */
 async function seedPreset() {
