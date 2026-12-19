@@ -442,6 +442,12 @@ img.shoplogo{object-fit:contain!important;background:#fff!important;border:1px s
 @keyframes sfxOut{0%{opacity:0;transform:scale(.9)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.sfx circle,.sfx path{stroke-dashoffset:0}}
 @media(max-width:700px){.stact{grid-template-columns:1fr 1fr}}
+
+/* رسم أكثر الأصناف ربحًا (منفصل عن شريط طرق الدفع) */
+.tbar{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px;margin:10px 0}
+.tbar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbar i{display:block;height:10px;border-radius:2px;background:var(--c)}
+.tbar b{font-variant-numeric:tabular-nums}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>

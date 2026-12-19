@@ -309,7 +309,7 @@ function pHome() {
   const stockVal = prods.reduce((s, p) => s + (+p.cost || 0) * Math.max(0, p.stock), 0);
   const top = {}; A.orders.filter(o => o.status !== 'cancelled' && inShop(o.shop_id) && inPer(o.created_at)).forEach(o => o.items.forEach(i => { const k = i.name; top[k] = top[k] || { v: 0, p: 0 }; top[k].v += i.qty * i.price; top[k].p += i.qty * (i.price - (+i.cost || 0)); }));
   const topA = Object.entries(top).sort((a, b) => b[1].p - a[1].p).slice(0, 6), mx = topA[0] ? topA[0][1].p : 1;
-  const low = prods.filter(p => p.active && p.stock <= 5).sort((a, b) => a.stock - b.stock);
+  const low = prods.filter(p => p.active && (p.stock <= 5 || ((d => d !== null && d <= 7)(daysLeft(p))))).sort((a, b) => a.stock - b.stock);
   const exp30 = prods.filter(p => p.expiry && daysTo(p.expiry) <= 30 && p.stock > 0).sort((a, b) => a.expiry.localeCompare(b.expiry));
   const cmp = S.shop === 'all' ? `<div class="card" style="margin-bottom:12px"><h2>مقارنة المحلين</h2><div class="scroll"><table class="t"><thead><tr><th>المحل</th><th class="n">المبيعات</th><th class="n">صافي الربح</th><th class="n">المدخلات</th><th class="n">المخرجات</th></tr></thead><tbody>
       ${S.shops.map(s => { const k = calc(S.period, s.id); return `<tr><td><b>${esc(s.name)}</b></td><td class="n">${esc(money(k.salesT))}</td><td class="n"><b>${esc(money(k.profit))}</b></td><td class="n">${esc(money(k.inn))}</td><td class="n">${esc(money(k.out))}</td></tr>`; }).join('')}</tbody></table></div></div>` : '';
@@ -332,8 +332,8 @@ function pHome() {
       <div class="card kpi"><div class="l">قيمة البضاعة بالمحل</div><div class="v">${esc(money(stockVal))}</div><div class="s">على سعر التكلفة</div></div>
     </div>
     <div class="cols">
-      <div class="card"><h2>أكثر الأصناف ربحًا</h2>${topA.length ? topA.map(([n, v]) => `<div class="bar"><span>${esc(n)}</span><i style="width:${Math.max(6, v.p / mx * 100)}%"></i><b class="price">${esc(money(v.p))}</b></div>`).join('') : '<p class="muted">ما في مبيعات بهاي الفترة</p>'}</div>
-      <div class="card"><h2>بضاعة قرّبت تخلص</h2>${low.length ? low.slice(0, 8).map(p => `<div class="sum"><span>${esc(p.name)}${S.shop === 'all' ? ' <small class="muted">· ' + esc(shopName(p.shop_id)) + '</small>' : ''}</span><b style="color:${p.stock > 0 ? 'inherit' : 'var(--bad)'}">${p.stock > 0 ? fq(p.stock) + ' ' + esc(p.unit || '') : 'خلصت'}</b></div>`).join('') : '<p class="muted">كل البضاعة متوفرة</p>'}</div>
+      <div class="card"><h2>أكثر الأصناف ربحًا</h2>${topA.length ? topA.map(([n, v]) => `<div class="tbar"><span>${esc(n)}</span><i style="width:${Math.max(6, v.p / mx * 100)}%"></i><b class="price">${esc(money(v.p))}</b></div>`).join('') : '<p class="muted">ما في مبيعات بهاي الفترة</p>'}</div>
+      <div class="card"><h2>بضاعة قرّبت تخلص</h2>${low.length ? low.slice(0, 8).map(p => `<div class="sum"><span>${esc(p.name)}${S.shop === 'all' ? ' <small class="muted">· ' + esc(shopName(p.shop_id)) + '</small>' : ''}</span><b style="color:${p.stock > 0 ? 'inherit' : 'var(--bad)'}">${p.stock > 0 ? fq(p.stock) + ' ' + esc(p.unit || '') + ((d => d !== null && d <= 7 ? ' · <small style="color:var(--bad)">بيخلص ' + dayWord(d) + '</small>' : '')(daysLeft(p))) : 'خلصت'}</b></div>`).join('') : '<p class="muted">كل البضاعة متوفرة</p>'}</div>
       ${exp30.length ? `<div class="card"><h2>تواريخ انتهاء قريبة</h2>${exp30.map(p => { const d = daysTo(p.expiry); return `<div class="sum"><span>${esc(p.name)}</span><b style="color:${d <= 7 ? 'var(--bad)' : 'inherit'}">${d < 0 ? 'منتهي' : d === 0 ? 'بينتهي اليوم' : d === 1 ? 'بينتهي بكرة' : d === 2 ? 'بعد يومين' : d <= 10 ? 'بعد ' + d + ' أيام' : 'بعد ' + d + ' يوم'}</b></div>`; }).join('')}</div>` : ''}
     </div>`;
   bindPeriod(pHome);
@@ -1386,6 +1386,12 @@ function pReports() {
 }
 
 /* ===== نسخة احتياطية كاملة ===== */
+function backupCard() {
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
+  box.innerHTML = `<h2>نسخة احتياطية</h2><div class="row" style="justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap"><p class="muted" style="margin:0;flex:1;min-width:200px">ملف Excel فيه كل إشي: الأصناف، الفواتير، الديون، الشيكات والمشتريات. احتفظ فيه عندك.</p><button class="btn ghost" type="button" id="bkUp">نزّل النسخة</button></div>`;
+  $('#panel').appendChild(box);
+  box.querySelector('#bkUp').onclick = async () => { try { await loadAllTime(); } catch (e) {} backupNow(); };
+}
 function backupNow() {
   const cn = id => (S.cats.find(c => c.id === id) || {}).name || '';
   const mName = { cash: 'كاش', card: 'فيزا', debt: 'دين' };
@@ -1397,6 +1403,8 @@ function backupNow() {
     ['الزباين والديون', A.custs.map(c => ({ 'الزبون': c.name, 'التلفون': c.phone || '', 'الدين الحالي': balance(c.id) }))],
     ['حركة الديون', A.ledger.map(l => ({ 'الزبون': custN(l.customer_id), 'النوع': l.kind === 'debt' ? 'دين' : 'دفعة', 'المبلغ': +l.amount, 'ملاحظة': l.note || '', 'التاريخ': fdate(l.created_at) }))],
     ['المدخلات والمخرجات', A.entries.map(e => ({ 'اليوم': e.day, 'النوع': e.dir === 'in' ? 'مدخل' : 'مخرج', 'البند': e.kind, 'تفاصيل': e.title || '', 'المبلغ': +e.amount }))],
+    ['ديون التجار', A.creds.map(c => ({ 'التاجر': c.name, 'التلفون': c.phone || '', 'الباقي عليّ': credBal(c) }))],
+    ['الشيكات', A.cheques.map(q => ({ 'النوع': q.dir === 'in' ? 'إلي' : 'عليّ', 'من مين / لمين': q.party || '', 'المبلغ': +q.amount, 'البنك': q.bank || '', 'رقم الشيك': q.number || '', 'تاريخ الاستحقاق': q.due_date || '', 'الحالة': ({ pending: 'بالانتظار', cleared: 'انصرف', bounced: 'رجع', cancelled: 'ملغي' })[q.status] || q.status, 'ملاحظة': q.note || '' }))],
     ['المشتريات', A.purch.map(p => ({ 'التاريخ': fdate(p.created_at), 'المورد': p.supplier, 'المجموع': +p.total, 'المدفوع': +p.paid, 'الباقي': r2(p.total - p.paid), 'ملاحظة': p.note || '' }))]
   ]);
 }
@@ -1405,8 +1413,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.5.1';
-const APP_LABEL = '1.4.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.5.2';
+const APP_LABEL = '1.4.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1781,6 +1789,7 @@ function pSettings() {
   };
   subCard();
   logoCard();
+  backupCard();
   langCard();
   themeCard();
   notifyCard();
