@@ -13,6 +13,8 @@ const PH = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://w
 
 const r2 = n => Math.round((+n || 0) * 100) / 100;
 const fq = n => String(Math.round((+n || 0) * 1000) / 1000);
+const bcKey = c => String(c || '').trim().replace(/^0+(?=\d)/, '');
+const sameBc = (a, b) => !!a && !!b && bcKey(a) === bcKey(b);
 /* التعبئة: صنف بينباع بالباكيت وبيجي بكروز (فيه مثلًا ١٠ باكيت). المخزون دايمًا بالوحدة الصغيرة */
 const BIG_UNITS = ['كروز', 'كرتونة', 'شدّة', 'صندوق', 'طرد', 'درزن'];
 const pkOf = p => { const k = p && p.extra && p.extra.pk; return k && +k.n > 1 ? { u: k.u || 'كروز', n: +k.n } : null; };
@@ -511,7 +513,7 @@ function salesPos() {
       <button class="btn" id="done" style="width:100%;margin-top:12px;min-height:54px;font-size:18px">أتمم البيعة</button>
       <button class="btn ghost sm" id="clr" style="width:100%;margin-top:8px">فاتورة جديدة</button></div></div>`;
   const prods = S.prods.filter(p => p.shop_id === S.shop && p.active);
-  const tiles = () => { const q = $('#bc').value.trim(); const L = prods.filter(p => !q || pText(p).includes(q) || (p.barcode || '') === q).slice(0, 30); $('#tiles').innerHTML = L.map(p => `<button class="tile" data-add="${esc(p.id)}"><img src="${esc(img(p))}" alt=""><span>${esc(p.name)}</span><b class="price">${esc(money(p.price))}</b></button>`).join('') || '<div class="empty">ما في صنف بهاد الاسم</div>'; };
+  const tiles = () => { const q = $('#bc').value.trim(); const L = prods.filter(p => !q || pText(p).includes(q) || sameBc(p.barcode, q)).slice(0, 30); $('#tiles').innerHTML = L.map(p => `<button class="tile" data-add="${esc(p.id)}"><img src="${esc(img(p))}" alt=""><span>${esc(p.name)}</span><b class="price">${esc(money(p.price))}</b></button>`).join('') || '<div class="empty">ما في صنف بهاد الاسم</div>'; };
   const total = () => { const sub = S.ticket.reduce((s, l) => s + l.price * l.qty, 0); return sub - Math.min(sub, +S.tDisc || 0); };
   const draw = () => { $('#tl').innerHTML = S.ticket.length ? S.ticket.map((l, i) => `<div class="tline"><div><b>${esc(l.name)}</b><div class="muted" style="font-size:13px">${esc(money(l.price))} / ${esc(l.unit)}${l.pk ? ` · <button type="button" class="linkb" data-pkadd="${i}">+ ${esc(l.pk.u)} (${l.pk.n})</button>${l.qty >= l.pk.n ? ` · ${esc(qtyTxt({ unit: l.unit, extra: { pk: l.pk } }, l.qty))}` : ''}` : ''}</div></div><input type="number" min="0" step="${l.unit === 'كيلو' ? 0.1 : 1}" value="${fq(l.qty)}" data-q="${i}" aria-label="الكمية"><b class="price">${esc(money(l.price * l.qty))}</b><button data-rm="${i}" aria-label="شيل">×</button></div>`).join('') : '<p class="muted">امسح باركود أو اكبس على صنف عشان ينضاف</p>'; $('#ttot').textContent = money(total()); };
   const add = p => { const l = S.ticket.find(x => x.id === p.id); if (l) l.qty = Math.round((l.qty + 1) * 1000) / 1000; else S.ticket.push({ id: p.id, name: p.name, unit: p.unit || 'حبة', price: p.price, qty: 1, pk: pkOf(p) }); draw(); };
@@ -520,7 +522,7 @@ function salesPos() {
   $('#bc').onkeydown = e => {
     if (e.key !== 'Enter') return; e.preventDefault();
     const q = $('#bc').value.trim(); if (!q) return;
-    const p = prods.find(x => x.barcode && x.barcode === q) || (prods.filter(x => x.name.includes(q)).length === 1 ? prods.find(x => x.name.includes(q)) : null);
+    const p = prods.find(x => sameBc(x.barcode, q)) || (prods.filter(x => x.name.includes(q)).length === 1 ? prods.find(x => x.name.includes(q)) : null);
     if (p) { add(p); $('#bc').value = ''; tiles(); } else if (/^\d{4,}$/.test(q)) { $('#bc').value = ''; tiles(); newFromScan(q); } else toast('ما لقينا هاد الصنف، اكبس عليه من تحت');
   };
   $('#tiles').onclick = e => { const b = e.target.closest('[data-add]'); if (b) add(prods.find(p => p.id === b.dataset.add)); };
@@ -537,7 +539,7 @@ function salesPos() {
     try { const o = await DB.posSale({ shop_id: S.shop, items, discount: S.tDisc || 0, method: S.tMethod, customer_id: S.tMethod === 'debt' ? S.tCust : null, source: 'pos' }); saleFx(); S.ticket = []; S.tDisc = 0; S.tMethod = 'cash'; S.tCust = ''; await refresh(); await loadData(); pSales(); toast('تمت البيعة #' + o.number); }
     catch (err) { $('#done').disabled = false; toast(err.message); }
   };
-  if ($('#cam')) $('#cam').onclick = () => scan(code => { const p = prods.find(x => x.barcode === code); if (p) { add(p); toast('انضاف: ' + p.name); } else { stopCam(); newFromScan(code); } });
+  if ($('#cam')) $('#cam').onclick = () => scan(code => { const p = prods.find(x => sameBc(x.barcode, code)); if (p) { add(p); toast('انضاف: ' + p.name); } else { stopCam(); newFromScan(code); } });
 }
 /* ===== قراءة الباركود بكاميرا الجوال =====
    بنستعمل BarcodeDetector إذا الجهاز بيدعمه، وإلا بنحمّل مكتبة ZXing (ببلاش) */
@@ -593,8 +595,11 @@ async function camScan(onCode, once = true) {
   const MAXW = 1000, msgDef = once ? 'قرّب الباركود لحد ما يصير واضح' : 'كل ما تمسح صنف بينضاف للفاتورة';
   let win = null, seenT = 0;
   const eanOk = c => { const d = c.split('').map(Number), chk = d.pop(); let t = 0; d.reverse().forEach((x, i) => { t += x * (i % 2 ? 1 : 3); }); return (10 - t % 10) % 10 === chk; };
-  const hasChk = c => /^\d+$/.test(c) && [8, 12, 13, 14].includes(c.length);
-  const valid = c => hasChk(c) ? eanOk(c) : c.length >= 4;
+  // UPC-E (٨ أرقام، كتير على علب الدخان): الرقم التحققي بينحسب على النسخة الطويلة منه
+  const upcE = c => { if (!/^[01]\d{7}$/.test(c)) return false; const d = c.slice(1, 7), l = +d[5]; const m = l <= 2 ? d.slice(0, 2) + l + '0000' + d.slice(2, 5) : l === 3 ? d.slice(0, 3) + '00000' + d.slice(3, 5) : l === 4 ? d.slice(0, 4) + '00000' + d[4] : d.slice(0, 5) + '0000' + l; return eanOk(c[0] + m + c[7]); };
+  const chkOk = c => /^\d+$/.test(c) && [8, 12, 13, 14].includes(c.length) && (eanOk(c) || (c.length === 8 && upcE(c)));
+  const hasChk = chkOk;
+  const valid = c => c.length >= 4;
   const setMsg = (t, bad) => { const m = $('#camMsg'); if (m) { m.textContent = t; m.style.color = bad ? 'var(--bad)' : ''; } };
   const setBar = p => { const b = $('#camBar'); if (b) b.style.width = Math.round(Math.min(1, p) * 100) + '%'; };
   const accept = code => { win = null; setBar(1); setTimeout(() => setBar(0), 250); setMsg(msgDef); got(code); };
@@ -603,8 +608,9 @@ async function camScan(onCode, once = true) {
     const now = Date.now(); if (code === last && now - lastT < 1800) return; // نفس الصنف لسا قدام الكاميرا
     if (!win || now - seenT > 600) win = { start: now, counts: new Map() };
     const n = (win.counts.get(code) || 0) + 1; win.counts.set(code, n); seenT = now;
-    if (n >= (hasChk(code) ? 2 : 3)) return accept(code);
-    setBar(n / (hasChk(code) ? 2 : 3));
+    const need = hasChk(code) ? 2 : /^\d+$/.test(code) && [8, 12, 13].includes(code.length) ? 4 : 3;
+    if (n >= need) return accept(code);
+    setBar(n / need);
   };
   camTimer = setInterval(() => {
     if (!win) return;
@@ -1537,7 +1543,7 @@ document.addEventListener('keydown', e => {
 document.addEventListener('click', e => { const b = e.target.closest('.alerts [data-gt]'); if (b) go(b.dataset.gt); });
 function onScan(code) {
   if (!$('#panel') || !S.prods) return;
-  const p = S.prods.find(x => x.barcode && x.barcode === code && (S.shop === 'all' || x.shop_id === S.shop));
+  const p = S.prods.find(x => sameBc(x.barcode, code) && (S.shop === 'all' || x.shop_id === S.shop));
   if (S.tab === 'sales' && $('#bc')) {
     if (p) { $('#bc').value = code; $('#bc').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }
     else newFromScan(code);
@@ -1674,8 +1680,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.7.3';
-const APP_LABEL = '1.6.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.7.4';
+const APP_LABEL = '1.6.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -2008,7 +2014,7 @@ function productForm(p, defCat) {
   const bcIn = $('#pf2 [name=barcode]'), bcMsg = $('#bcMsg');
   const gotBc = async code => {
     code = String(code || '').trim(); bcIn.value = code; if (!code) return;
-    const dup = S.prods.find(x => x.barcode === code && x.id !== p.id && x.shop_id === S.shop);
+    const dup = S.prods.find(x => sameBc(x.barcode, code) && x.id !== p.id && x.shop_id === S.shop);
     if (dup) { bcMsg.innerHTML = `<span style="color:var(--bad)">هاد الباركود لصنف «${esc(dup.name)}»</span>`; return; }
     bcMsg.innerHTML = '✓ انقرا الباركود: <b dir="ltr">' + esc(code) + '</b>';
     const nm = $('#pf2 [name=name]');
@@ -2037,7 +2043,7 @@ function productForm(p, defCat) {
     const e2 = { ...(p.extra || {}) }; xf.forEach(k => { const v = String(f.get('x_' + k) || '').trim(); if (v) e2[k] = v; else delete e2[k]; });
     if (pkOn()) { if (unitB() === row.unit) return toast(`الـ${row.unit} الكبير لازم يكون غير الـ${row.unit} اللي بتبيعه`); e2.pk = { u: unitB(), n: pkN() }; } else delete e2.pk;
     if (xf.length || p.extra || pkOn()) row.extra = e2;
-    if (row.barcode && S.prods.some(x => x.barcode === row.barcode && x.id !== p.id && x.shop_id === S.shop)) return toast('هاد الباركود مستعمل لصنف ثاني');
+    if (row.barcode && S.prods.some(x => sameBc(x.barcode, row.barcode) && x.id !== p.id && x.shop_id === S.shop)) return toast('هاد الباركود مستعمل لصنف ثاني');
     try { if (p.id) await DB.put('products', p.id, row); else await DB.add('products', row); close(); await refresh(); showTab(true); toast(p.id ? 'انحفظ الصنف' : 'انضاف الصنف للبضاعة ✓'); if (genC && row.barcode === genC) printLabels([{ ...row, id: p.id || 'new' }]); } catch (err) { toast(err.message); }
   };
 }
