@@ -1207,12 +1207,7 @@ function pStock() {
         </div>
       </div>
     </div>
-    <div class="stl" id="stT"></div>
-    <div class="card" style="margin-top:12px;font-size:15px;line-height:1.9"><b>كيف بتتحرك البضاعة؟</b><br>
-      كل إشي بينباع (من الكاشير، من «سجّل شو بعت اليوم»، أو من الواتس) بينقص منها لحاله.<br>
-      لما توصلك بضاعة اضغط «+ وصل» جنب الصنف، أو سجّل فاتورة من «المشتريات».<br>
-      إذا عدّيت البضاعة بالمحل ولقيت الرقم غير، اضغط «عدّل» وحط الرقم الصح.<br>
-      «قرّب يخلص» يعني ضايل ٥ أو أقل.</div>`;
+    <div class="stl" id="stT"></div>`;
   const draw = () => {
     const q = stockQ.trim();
     const L = all.filter(p => (stockF === 'all' || state(p) === stockF) && (!q || pText(p).includes(q))).sort((x, y) => x.stock - y.stock);
@@ -1410,7 +1405,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.5.0';
+const APP_VER = '2.5.1';
 const APP_LABEL = '1.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
