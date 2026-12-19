@@ -1300,8 +1300,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.9';
-const APP_LABEL = '1.2.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.4.0';
+const APP_LABEL = '1.2.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1323,8 +1323,7 @@ async function applyUpdate() {
   const ov = document.createElement('div'); ov.id = 'updOv';
   ov.innerHTML = `<div class="uo-box"><div class="uo-logo">${logoImg('lmark')}</div><h2>بيّاع عم يتحدّث${info.version ? ' لنسخة <bdi dir="ltr">' + esc(vLabel(info)) + '</bdi>' : ''}</h2>
     <div class="uo-pct"><b id="uoP">0</b>٪</div><div class="uo-bar"><i id="uoB"></i></div><div class="uo-st" id="uoS">بجهّز التحديث…</div>
-    ${notes.length ? `<div class="uo-list"><b>الجديد:</b>${notes.map((n, i) => `<div class="uo-it" data-i="${i}"><span class="uo-ck">○</span><span>${esc(n)}</span></div>`).join('')}</div>` : ''}
-    <p class="muted" style="margin:6px 0 0">بياناتك محفوظة على السيرفر وما بتنلمس. خلّي بيّاع مفتوح لحد ما يخلص.</p></div>`;
+    ${notes.length ? `<div class="uo-list"><b>الجديد:</b>${notes.map((n, i) => `<div class="uo-it" data-i="${i}"><span class="uo-ck">○</span><span>${esc(n)}</span></div>`).join('')}</div>` : ''}</div>`;
   document.body.appendChild(ov);
   // الشغل الحقيقي بيصير بالأول، والعداد بيكمّل بهدوء
   const work = (async () => {
