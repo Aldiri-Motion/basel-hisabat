@@ -1282,7 +1282,9 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.7';
+const APP_VER = '2.2.8';
+const APP_LABEL = '1.0'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1291,7 +1293,7 @@ async function fetchVer() {
   try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return null; const j = await r.json(); return j && j.version ? j : null; } catch (e) { return null; }
 }
 const notesSince = (info, from, to) => (info.log || []).filter(l => verCmp(l.v, from) > 0 && verCmp(l.v, to) <= 0);
-const notesHtml = L => L.map(l => `<div class="vlog"><b>نسخة ${esc(l.v)}</b> <small class="muted">${esc(l.date || '')}</small><ul>${(l.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('');
+const notesHtml = L => L.map(l => `<div class="vlog">${l.label ? `<b>نسخة <bdi dir="ltr">${esc(l.label)}</bdi></b> ` : ''}<small class="muted">${esc(l.date || '')}</small><ul>${(l.notes || []).map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`).join('');
 async function applyUpdate() {
   if (S.ticket && S.ticket.length && !(await ask('في فاتورة مفتوحة لسا ما خلصت. إذا حدّثت هلق بتنمسح الفاتورة المفتوحة بس (المبيعات المحفوظة ما بتنلمس). بدك تكمّل؟', 'حدّث'))) return;
   const info = VERINFO || await fetchVer() || { version: '', log: [] };
@@ -1301,7 +1303,7 @@ async function applyUpdate() {
   const steps = [[0, 'بجهّز التحديث…'], [8, 'بحمّل النسخة الجديدة من بيّاع…'], [22, 'بتأكد إن بياناتك محفوظة (الأصناف، المبيعات، الديون)…'], [35, null], [92, 'بلمسات أخيرة…']];
   const b = document.getElementById('updBar'); if (b) b.remove();
   const ov = document.createElement('div'); ov.id = 'updOv';
-  ov.innerHTML = `<div class="uo-box"><div class="uo-logo">${logoImg('lmark')}</div><h2>بيّاع عم يتحدّث${info.version ? ' لنسخة <bdi dir="ltr">' + esc(info.version) + '</bdi>' : ''}</h2>
+  ov.innerHTML = `<div class="uo-box"><div class="uo-logo">${logoImg('lmark')}</div><h2>بيّاع عم يتحدّث${info.version ? ' لنسخة <bdi dir="ltr">' + esc(vLabel(info)) + '</bdi>' : ''}</h2>
     <div class="uo-pct"><b id="uoP">0</b>٪</div><div class="uo-bar"><i id="uoB"></i></div><div class="uo-st" id="uoS">بجهّز التحديث…</div>
     ${notes.length ? `<div class="uo-list"><b>الجديد:</b>${notes.map((n, i) => `<div class="uo-it" data-i="${i}"><span class="uo-ck">○</span><span>${esc(n)}</span></div>`).join('')}</div>` : ''}
     <p class="muted" style="margin:6px 0 0">🔒 بياناتك محفوظة على السيرفر وما بتنلمس. خلّي بيّاع مفتوح لحد ما يخلص.</p></div>`;
@@ -1336,10 +1338,10 @@ function updBar(info) {
   let b = document.getElementById('updBar');
   const L = notesSince(info, APP_VER, info.version);
   if (!b) { b = document.createElement('div'); b.id = 'updBar'; document.body.appendChild(b); }
-  b.innerHTML = `<div class="ub-in"><div class="ub-t"><b>🎉 في تحديث جديد لبيّاع (${esc(info.version)})</b><small>بياناتك كلها محفوظة وما رح يضيع إشي</small></div><button class="btn ghost sm" id="ubMore">شو الجديد؟</button><button class="btn sm" id="ubGo">تحديث الآن</button><button class="ub-x" id="ubX" aria-label="بعدين">×</button></div>`;
+  b.innerHTML = `<div class="ub-in"><div class="ub-t"><b>🎉 في تحديث جديد لبيّاع (${esc(vLabel(info))})</b><small>بياناتك كلها محفوظة وما رح يضيع إشي</small></div><button class="btn ghost sm" id="ubMore">شو الجديد؟</button><button class="btn sm" id="ubGo">تحديث الآن</button><button class="ub-x" id="ubX" aria-label="بعدين">×</button></div>`;
   $('#ubGo').onclick = applyUpdate;
   $('#ubX').onclick = () => b.remove();
-  $('#ubMore').onclick = () => { open(`<h2>شو الجديد بنسخة ${esc(info.version)}</h2>${notesHtml(L) || '<p class="muted">تحسينات عامة</p>'}<p class="muted">التحديث بس بيغيّر شكل وميزات التطبيق. الأصناف والمبيعات والديون والحسابات كلها بتضل زي ما هي.</p><div class="row"><button class="btn" id="ubGo2">تحديث الآن</button><button class="btn ghost" data-x>بعدين</button></div>`); $('#ubGo2').onclick = () => { close(); applyUpdate(); }; };
+  $('#ubMore').onclick = () => { open(`<h2>شو الجديد بنسخة ${esc(vLabel(info))}</h2>${notesHtml(L) || '<p class="muted">تحسينات عامة</p>'}<p class="muted">التحديث بس بيغيّر شكل وميزات التطبيق. الأصناف والمبيعات والديون والحسابات كلها بتضل زي ما هي.</p><div class="row"><button class="btn" id="ubGo2">تحديث الآن</button><button class="btn ghost" data-x>بعدين</button></div>`); $('#ubGo2').onclick = () => { close(); applyUpdate(); }; };
 }
 async function checkUpdate(manual) {
   const info = await fetchVer(); if (!info) { if (manual) toast('ما قدرنا نشيّك هلق، جرّب كمان شوي'); return; }
@@ -1348,7 +1350,7 @@ async function checkUpdate(manual) {
     updBar(info);
     if (!PUSH_ON && lsGet('bayya3_upd_notified') !== info.version) {
       const L = notesSince(info, APP_VER, info.version), first = (L[0] && L[0].notes) || [];
-      if (await notify(`بيّاع: في تحديث جديد (${info.version})`, (first.slice(0, 3).map(n => '• ' + n).join('\n') || 'تحسينات جديدة') + '\nافتح بيّاع واكبس «تحديث الآن» — بياناتك محفوظة', 'update')) lsSet('bayya3_upd_notified', info.version);
+      if (await notify(`بيّاع: في تحديث جديد (${vLabel(info)})`, (first.slice(0, 3).map(n => '• ' + n).join('\n') || 'تحسينات جديدة') + '\nافتح بيّاع واكبس «تحديث الآن» — بياناتك محفوظة', 'update')) lsSet('bayya3_upd_notified', info.version);
     }
     if (manual) toast('في تحديث جديد ✓');
     return;
@@ -1359,7 +1361,7 @@ async function checkUpdate(manual) {
   else if (verCmp(APP_VER, seen) > 0) {
     lsSet('bayya3_seen_ver', APP_VER);
     const L = notesSince(info, seen, APP_VER);
-    if (L.length) open(`<h2>✅ تحدّث بيّاع لنسخة ${esc(APP_VER)}</h2><p class="muted">بياناتك كلها زي ما هي. هاد اللي انضاف:</p>${notesHtml(L)}<div class="row"><button class="btn" data-x>تمام</button></div>`);
+    if (L.length) open(`<h2>✅ تحدّث بيّاع لنسخة ${esc(APP_LABEL)}</h2><p class="muted">بياناتك كلها زي ما هي. هاد اللي انضاف:</p>${notesHtml(L)}<div class="row"><button class="btn" data-x>تمام</button></div>`);
   }
   if (manual) toast('عندك آخر نسخة ✓');
 }
@@ -1371,7 +1373,7 @@ function startUpdateChecks() {
 }
 function aboutCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">الإصدار <bdi dir="ltr">${esc(APP_VER)}</bdi></h2><a class="btn" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-decoration:none">💬 تواصل معنا</a></div>`;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">الإصدار <bdi dir="ltr">${esc(APP_LABEL)}</bdi></h2><a class="btn" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-decoration:none">💬 تواصل معنا</a></div>`;
   $('#panel').appendChild(box);
 }
 
