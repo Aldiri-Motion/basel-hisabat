@@ -1274,8 +1274,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.3';
-const APP_LABEL = '1.1.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.4';
+const APP_LABEL = '1.1.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1742,32 +1742,17 @@ async function pCompany() {
     ${off.length ? `<div class="alerts"><span class="al bad">${off.length} مشترك اشتراكه منتهي أو موقوف</span></div>` : ''}
     ${REQ.length ? `<div class="card" style="margin:12px 0"><h2>طلبات اشتراك جديدة (${REQ.length})</h2><div class="grid1">${REQ.map(r => `<div class="sum" style="align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:8px 0"><span style="flex:1;min-width:200px"><b>${esc(r.business_name)}</b>${r.business_type ? ' <small class="muted">· ' + esc(r.business_type) + '</small>' : ''}<br><small class="muted">${esc(r.owner_name)} · <bdi dir="ltr">${esc(r.phone)}</bdi>${r.email ? ' · <bdi dir="ltr">' + esc(r.email) + '</bdi>' : ''} · ${esc(planName(r.plan))} · ${esc(fdate(r.created_at))}</small>${r.notes ? '<br><small>' + esc(r.notes) + '</small>' : ''}</span><span class="row" style="gap:6px"><button class="btn sm" data-rq="${esc(r.id)}">اعمله اشتراك</button><a class="btn sm ghost" href="tel:${esc(r.phone)}" style="text-decoration:none">اتصل</a><button class="btn sm ghost" data-rqx="${esc(r.id)}">احذف</button></span></div>`).join('')}</div></div>` : ''}
     <div class="stact" style="margin:12px 0"><button class="btn" id="vNew">+ مشترك جديد</button></div>
-    <div class="vlist">${VT.length ? VT.map(t => {
-      const dv = t.devices || [], ok = dv.filter(d => d.approved).length, wait = dv.length - ok;
-      const acc = (t.users || []).filter(u => !u.vendor);
-      return `<div class="card vten">
-        <div class="vt-h"><div style="flex:1;min-width:0"><b style="font-size:19px">${esc(t.name)}</b> ${subBadge(t)}${t.business_type ? `<br><small class="badge" style="background:var(--soft);color:var(--ink)">${esc(t.business_type)}</small>` : ''}<br><small class="muted">${esc(t.owner_name || '—')}${t.phone ? ' · <span dir="ltr">' + esc(t.phone) + '</span>' : ''}</small></div></div>
-        <div class="vt-g">
-          <div><small class="muted">${t.plan === LIFE ? 'نوع البيع' : 'الاشتراك'}</small><b>${esc(planName(t.plan))}${+t.price ? ' · ' + esc(money(t.price)) : ''}</b></div>
-          <div><small class="muted">${t.plan === LIFE ? 'من تاريخ' : 'لحد'}</small><b>${esc(t.plan === LIFE ? t.starts_at : t.ends_at)}</b></div>
-          <div><small class="muted">الحساب</small><b dir="ltr" style="font-size:14px">${acc.length ? esc(acc.map(u => u.email).join(', ')) : '<span style="color:var(--bad)">لسا ما إله حساب</span>'}</b></div>
-          <div><small class="muted">الأجهزة</small><b>${ok}/${t.max_devices}${wait ? ` <span style="color:#a66300">(${wait} بستنّى)</span>` : ''}</b></div>
-          <div><small class="muted">مبيعات آخر ٣٠ يوم</small><b>${esc(money(t.sales30))} <small class="muted">(${t.orders30} فاتورة)</small></b></div>
-          <div><small class="muted">آخر بيعة</small><b>${t.last_sale ? esc(fdate(t.last_sale)) : '—'}</b></div>
-        </div>
-        <div class="vt-a">
-          ${t.plan === LIFE ? '' : `<button class="btn sm" data-ext="${esc(t.id)}" data-d="30">+ شهر</button>
-          <button class="btn sm ghost" data-ext="${esc(t.id)}" data-d="365">+ سنة</button>`}
-          <button class="btn sm ghost" data-acc="${esc(t.id)}">الحساب</button>
-          <button class="btn sm ghost" data-dev="${esc(t.id)}">الأجهزة${wait ? ' (' + wait + ')' : ''}</button>
-          <button class="btn sm ghost" data-ed="${esc(t.id)}">تعديل</button>
-          <button class="btn sm ghost" data-st="${esc(t.id)}" data-v="${t.status === 'paused' ? 'active' : 'paused'}">${t.status === 'paused' ? 'شغّله' : 'وقّفه'}</button>
-        </div></div>`;
-    }).join('') : '<div class="card muted" style="text-align:center;padding:30px">ما في مشتركين لسا. اكبس «+ مشترك جديد».</div>'}</div>`;
+    ${VT.length > 4 ? '<input id="vQ" placeholder="دوّر على مشترك (اسم المحل، صاحبه، الجوال)" style="margin-bottom:10px">' : ''}
+    <div class="vrows">${VT.length ? VT.map(t => `<button class="vrow" data-open="${esc(t.id)}" data-q="${esc([t.name, t.owner_name, t.phone, t.business_type].join(' '))}">
+        <span class="vr-m"><b>${esc(t.name)}</b><small>${esc(t.owner_name || '—')}${t.business_type ? ' · ' + esc(t.business_type) : ''}</small></span>
+        <span class="vr-s">${subBadge(t)}<small>${t.plan === LIFE ? 'شراء كامل' : 'لحد <bdi dir="ltr">' + esc(t.ends_at) + '</bdi>'}</small></span>
+        <svg class="vr-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>
+      </button>`).join('') : '<div class="card muted" style="text-align:center;padding:30px">ما في مشتركين لسا. اكبس «+ مشترك جديد».</div>'}</div>`;
   const T = id => VT.find(x => x.id === id);
   $('#vNew').onclick = () => tenantForm(null);
-  p.onclick = async e => {
-    const b = e.target.closest('button'); if (!b) return;
+  if ($('#vQ')) $('#vQ').oninput = e => { const q = e.target.value.trim(); p.querySelectorAll('.vrow').forEach(r => { r.style.display = !q || r.dataset.q.includes(q) ? '' : 'none'; }); };
+  const doAct = async b => {
+    if (b.dataset.open) { const t = T(b.dataset.open); if (t) tenantSheet(t, doAct); return; }
     if (b.dataset.pend) { const t = VT.find(x => (x.devices || []).some(d => !d.approved)); if (t) devForm(t); return; }
     if (b.dataset.ext) {
       const t = T(b.dataset.ext), d = +b.dataset.d;
@@ -1785,6 +1770,42 @@ async function pCompany() {
     if (b.dataset.acc) accForm(T(b.dataset.acc));
     if (b.dataset.dev) devForm(T(b.dataset.dev));
   };
+  p.onclick = e => { const b = e.target.closest('button'); if (b) doAct(b); };
+}
+/* صفحة المشترك: كل تفاصيله وأزراره */
+function tenantSheet(t, act) {
+  const dv = t.devices || [], ok = dv.filter(d => d.approved).length;
+  const acc = (t.users || []).filter(u => !u.vendor);
+  const ph = String(t.phone || '').replace(/[^0-9+]/g, ''), wa = ph.replace(/^0/, '972');
+  const row = (k, v) => `<div class="sum"><span class="muted">${k}</span><b>${v}</b></div>`;
+  open(`<div class="tsh"><h2 style="margin:0 0 4px">${esc(t.name)}</h2><div class="row" style="gap:6px">${subBadge(t)}${t.business_type ? `<span class="badge">${esc(t.business_type)}</span>` : ''}</div></div>
+    <div class="card" style="margin:14px 0 10px"><h2>صاحب المحل</h2>
+      ${row('الاسم', esc(t.owner_name || '—'))}
+      ${row('الجوال', ph ? '<bdi dir="ltr">' + esc(t.phone) + '</bdi>' : '—')}
+      ${row('إيميل الدخول', acc.length ? '<bdi dir="ltr">' + esc(acc.map(u => u.email).join(', ')) + '</bdi>' : '<span style="color:var(--bad)">لسا ما إله حساب</span>')}
+      ${ph ? `<div class="row" style="gap:8px;margin-top:10px"><a class="btn sm ghost" href="tel:${esc(ph)}" style="text-decoration:none">اتصل</a><a class="btn sm ghost" href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener" style="text-decoration:none">واتساب</a></div>` : ''}
+    </div>
+    <div class="card" style="margin-bottom:10px"><h2>الاشتراك</h2>
+      ${row('النظام', esc(planName(t.plan)))}
+      ${+t.price ? row('السعر', esc(money(t.price)) + (t.plan === 'سنوي' ? ' بالسنة' : t.plan === LIFE ? '' : ' بالشهر')) : ''}
+      ${row('من تاريخ', '<bdi dir="ltr">' + esc(t.starts_at) + '</bdi>')}
+      ${t.plan === LIFE ? '' : row('لحد', '<bdi dir="ltr">' + esc(t.ends_at) + '</bdi>' + (t.days_left >= 0 ? ' <small class="muted">(ضايل ' + t.days_left + ' يوم)</small>' : ''))}
+      ${row('الأجهزة', ok + ' من ' + t.max_devices)}
+    </div>
+    <div class="card" style="margin-bottom:10px"><h2>الشغل</h2>
+      ${row('مبيعات آخر ٣٠ يوم', esc(money(t.sales30)) + ' <small class="muted">(' + (t.orders30 || 0) + ' فاتورة)</small>')}
+      ${row('عدد الأصناف', esc(t.products || 0))}
+      ${row('آخر بيعة', t.last_sale ? esc(fdate(t.last_sale)) : '—')}
+      ${t.notes ? `<p class="muted" style="margin:8px 0 0">${esc(t.notes)}</p>` : ''}
+    </div>
+    <div class="tsh-a">
+      ${t.plan === LIFE ? '' : `<button class="btn" data-ext="${esc(t.id)}" data-d="30">+ شهر</button><button class="btn ghost" data-ext="${esc(t.id)}" data-d="365">+ سنة</button>`}
+      <button class="btn ghost" data-ed="${esc(t.id)}">تعديل البيانات</button>
+      <button class="btn ghost" data-acc="${esc(t.id)}">الحساب وكلمة السر</button>
+      <button class="btn ghost" data-dev="${esc(t.id)}">الأجهزة</button>
+      <button class="btn ghost" data-st="${esc(t.id)}" data-v="${t.status === 'paused' ? 'active' : 'paused'}" style="${t.status === 'paused' ? '' : 'color:var(--bad)'}">${t.status === 'paused' ? 'شغّل الاشتراك' : 'وقّف الاشتراك'}</button>
+    </div>`, true);
+  $('#mod').onclick = e => { const b = e.target.closest('button[data-ext],button[data-ed],button[data-acc],button[data-dev],button[data-st]'); if (b) act(b); };
 }
 const TYPES = ['سوبرماركت', 'دخان وأراجيل', 'ملابس', 'أحذية', 'قطع سيارات', 'إكسسوارات', 'أدوات منزلية', 'خضار وفواكه', 'ملحمة', 'مخبز وحلويات', 'مطعم', 'صيدلية', 'مكتبة وقرطاسية', 'جوالات', 'مواد بناء'];
 function tenantForm(t, pre) {
