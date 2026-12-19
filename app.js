@@ -512,6 +512,51 @@ function salesDay() {
     catch (err) { btn.disabled = false; toast(err.message); }
   };
 }
+/* ===== «اكتب شو بعت»: بتكتب البيعة بكلامك وبيّاع بيفهمها =====
+   مثلًا: «٣ سجاير وينستون، باكيت مالبورو، معسل تفاحتين بعشرة». بيضيف الأسطر للفاتورة، وإنت بتأكد بـ«أتمم البيعة».
+   ما بيحتاج نت ولا ذكاء اصطناعي: بيقرأ الأرقام والوحدات ودوّر على أقرب اسم صنف */
+const arN = t => String(t || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g, '.');
+const arNorm = t => arN(t).toLowerCase().replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/\s+/g, ' ').trim();
+const NUMW = { 'واحد': 1, 'واحده': 1, 'وحده': 1, 'وحدة': 1, 'حبه': 1, 'اثنين': 2, 'اتنين': 2, 'ثنتين': 2, 'تنتين': 2, 'تنين': 2, 'زوج': 2, 'ثلاث': 3, 'تلات': 3, 'ثلاثه': 3, 'تلاته': 3, 'اربع': 4, 'اربعه': 4, 'خمس': 5, 'خمسه': 5, 'ست': 6, 'سته': 6, 'سبع': 7, 'سبعه': 7, 'ثمان': 8, 'تمان': 8, 'ثمانيه': 8, 'تمنيه': 8, 'تسع': 9, 'تسعه': 9, 'عشر': 10, 'عشره': 10, 'عشرين': 20, 'ثلاثين': 30, 'تلاتين': 30, 'اربعين': 40, 'خمسين': 50, 'ميه': 100, 'مية': 100, 'نص': 0.5, 'ربع': 0.25 };
+const UNITW = { loose: ['سيجاره', 'سجاره', 'سجاير', 'سجائر', 'سيجارات', 'فرط'], pk: ['كروز', 'كروزات', 'كرتونه', 'كراتين', 'شده', 'صندوق', 'درزن'], unit: ['باكيت', 'بكيت', 'باكيتات', 'بكيتات', 'علبه', 'علب', 'كيلو', 'كيلوات', 'غرام', 'لتر', 'حبه', 'حبات', 'قطعه', 'كيس', 'اكياس'] };
+const STOPW = ['بعت', 'بعنا', 'بعتله', 'بيع', 'بيعه', 'ضيف', 'اضف', 'زيد', 'حط', 'اعطيت', 'اعطي', 'اخذ', 'اخد', 'من', 'صنف', 'نوع', 'شيكل', 'شيقل', 'شواكل', 'شيكلات', '₪', 'للزبون', 'زبون', 'كمان', 'و', 'كل', 'واحد'];
+function parseSale(text, prods) {
+  const sk = w => w.replace(/[اويه]/g, ''); // هيكل الكلمة بدون حروف المد: «ونستون» = «وينستون»
+  const P = prods.map(p => ({ p, n: arNorm(p.name), w: arNorm(p.name).split(' ').filter(x => x.length > 1) }));
+  // «و» بتفصل بين الأسطر لما بعدها رقم أو عدد أو وحدة (مش لما تكون أول حرف من اسم صنف زي «وينستون»)
+  const SPL = new RegExp(' و(?=(?:\\d|ب\\s*\\d|ب?(?:' + Object.keys(NUMW).join('|') + ')(?= )|(?:' + [...UNITW.loose, ...UNITW.pk, ...UNITW.unit].join('|') + ')(?= )))', 'g');
+  const segs = (' ' + arNorm(text).replace(/[،,؛;+\n]/g, ' | ') + ' ').replace(/ و (?=\S)/g, ' | ').replace(SPL, ' | ').split('|').map(x => x.trim()).filter(Boolean);
+  const out = [], bad = [];
+  for (const seg of segs) {
+    let t = ' ' + seg + ' ', amount = 0, qty = 0, kind = '';
+    // بالمبلغ: «بعشرة» «ب10» «بـ 10 شيكل»
+    t = t.replace(/ ب\s*(\d+(?:\.\d+)?)\s*(?=\s)/, (z, n) => { amount = +n; return ' '; });
+    if (!amount) t = t.replace(new RegExp(' ب(' + Object.keys(NUMW).join('|') + ')(?=\\s)'), (z, w) => { amount = NUMW[w]; return ' '; });
+    t = t.replace(/ (\d+(?:\.\d+)?)(?=\s)/, (z, n) => { qty = +n; return ' '; });
+    for (const k of ['loose', 'pk', 'unit']) { if (kind) break; for (const u of UNITW[k]) { const re = new RegExp(' ' + u + '(?=\\s)'); if (re.test(t)) { kind = k === 'unit' ? 'unit:' + u : k; t = t.replace(re, ' '); break; } } }
+    if (!qty) { const w = Object.keys(NUMW).find(k => new RegExp(' ' + k + '(?=\\s)').test(t) && !STOPW.includes(k)); if (w) { qty = NUMW[w]; t = t.replace(new RegExp(' ' + w + '(?=\\s)'), ' '); } }
+    const words = t.split(' ').filter(x => x && !STOPW.includes(x));
+    if (!words.length) { bad.push(seg); continue; }
+    // أقرب صنف: كل كلمة بتطابق كلمة من الاسم (أو بدايتها) بتزيد العلامة
+    const q = words.join(' ');
+    let best = null, bs = 0, tie = false;
+    for (const c of P) {
+      let sc = c.n === q ? 100 : c.n.includes(q) ? 60 : 0;
+      words.forEach(w => { if (c.w.includes(w)) sc += 20; else if (w.length >= 3 && c.w.some(x => x.startsWith(w) || (w.length > 3 && x.length > 2 && w.startsWith(x)))) sc += 12; else if (w.length >= 4 && c.w.some(x => sk(x).length >= 3 && sk(x) === sk(w))) sc += 12; else if (w.length >= 3 && c.n.includes(w)) sc += 6; });
+      if (sc > 0 && kind === 'loose' && looseOf(c.p)) sc += 15;
+      if (sc > 0 && amount && amtOk(c.p)) sc += 15;
+      if (sc > bs) { bs = sc; best = c.p; tie = false; } else if (sc === bs && sc > 0) tie = true;
+    }
+    if (!best || bs < 12 || (tie && bs < 60)) { bad.push(seg); continue; }
+    const lo = looseOf(best), pk = pkOf(best);
+    if (amount) out.push({ p: best, mode: 'amount', amount });
+    else if (kind === 'loose' && lo) out.push({ p: best, mode: 'loose', qty: Math.max(1, Math.round(qty || 1)) });
+    else if (kind === 'loose') bad.push(seg + ' («' + best.name + '» ما إله بيع فرط)');
+    else if (kind === 'pk' && pk) out.push({ p: best, qty: (qty || 1) * pk.n });
+    else out.push({ p: best, qty: qty || 1 });
+  }
+  return { out, bad };
+}
 /* بيع بالمبلغ: الزبون بيقول «بعشرة» وبيّاع بيحسب الكمية */
 function amountAsk(p, done) {
   const q = a => Math.round(a / p.price * 1000) / 1000;
@@ -530,7 +575,7 @@ function salesPos() {
   const custs = A.custs.filter(c => c.shop_id === S.shop);
   $('#sbody').innerHTML = `<div class="pos">
     <div><div class="row" style="margin-bottom:10px"><input id="bc" placeholder="امسح الباركود أو اكتب اسم الصنف" autocomplete="off" style="flex:1">${hasCam ? '<button class="btn ghost" id="cam">امسح بالكاميرا</button>' : ''}</div><div class="tiles" id="tiles"></div></div>
-    <div class="card ticket"><h2>الفاتورة</h2><div id="tl"></div>
+    <div class="card ticket"><form class="saytxt" id="sayF"><input id="say" autocomplete="off" placeholder="اكتب شو بعت: ٣ سجاير وينستون، معسل بعشرة"><button class="btn" aria-label="ضيف للفاتورة">ضيف</button></form><div id="sayR" class="sayR"></div><h2>الفاتورة</h2><div id="tl"></div>
       <label style="margin-top:10px">خصم<input id="disc" type="number" min="0" step="0.5" value="${S.tDisc || ''}" placeholder="0"></label>
       <div class="sum t" style="margin:10px 0"><span>المجموع</span><span class="price" id="ttot"></span></div>
       <div class="seg" id="pm"><button data-pm="cash" class="${S.tMethod === 'cash' ? 'on' : ''}">كاش</button><button data-pm="card" class="${S.tMethod === 'card' ? 'on' : ''}">فيزا</button><button data-pm="debt" class="${S.tMethod === 'debt' ? 'on' : ''}">دين على زبون</button></div>
@@ -552,6 +597,15 @@ function salesPos() {
     const q = $('#bc').value.trim(); if (!q) return;
     const p = prods.find(x => sameBc(x.barcode, q)) || (prods.filter(x => x.name.includes(q)).length === 1 ? prods.find(x => x.name.includes(q)) : null);
     if (p) { add(p); $('#bc').value = ''; tiles(); } else if (/^\d{4,}$/.test(q)) { $('#bc').value = ''; tiles(); newFromScan(q); } else toast('ما لقينا هاد الصنف، اكبس عليه من تحت');
+  };
+  $('#sayF').onsubmit = e => {
+    e.preventDefault(); const t = $('#say').value.trim(); if (!t) return;
+    const r = parseSale(t, prods);
+    r.out.forEach(x => { if (x.mode === 'amount') S.ticket.push({ id: x.p.id, mode: 'amount', name: x.p.name, unit: x.p.unit || 'حبة', price: x.p.price, amount: x.amount, qty: 1 }); else if (x.mode === 'loose') { const lo = looseOf(x.p), l = S.ticket.find(y => y.id === x.p.id && y.mode === 'loose'); if (l) l.qty += x.qty; else S.ticket.push({ id: x.p.id, mode: 'loose', name: x.p.name, unit: lo.u, price: lo.price, qty: x.qty }); } else { const l = S.ticket.find(y => y.id === x.p.id && !y.mode); if (l) l.qty = Math.round((l.qty + x.qty) * 1000) / 1000; else S.ticket.push({ id: x.p.id, name: x.p.name, unit: x.p.unit || 'حبة', price: x.p.price, qty: x.qty, pk: pkOf(x.p) }); } });
+    draw();
+    const desc = x => x.mode === 'amount' ? `${x.p.name} بـ${money(x.amount)}` : x.mode === 'loose' ? `${fq(x.qty)} ${looseOf(x.p).u} ${x.p.name}` : `${qtyTxt(x.p, x.qty)} ${x.p.name}`;
+    $('#sayR').innerHTML = (r.out.length ? `<span class="ok">✓ انضاف: ${r.out.map(x => esc(desc(x))).join('، ')}</span>` : '') + (r.bad.length ? `<span class="no">ما عرفت: ${r.bad.map(esc).join('، ')} — اكتب اسم الصنف زي ما هو محفوظ</span>` : '');
+    if (!r.bad.length) $('#say').value = '';
   };
   $('#tiles').onclick = e => {
     const b = e.target.closest('[data-add]'), lb = e.target.closest('[data-loose]'), ab = e.target.closest('[data-amt]');
@@ -1718,8 +1772,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.8.0';
-const APP_LABEL = '1.7'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.8.1';
+const APP_LABEL = '1.7.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
