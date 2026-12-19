@@ -158,6 +158,26 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        /** صورة (فاتورة، كشف حساب…) بتنفتح بقائمة المشاركة: واتساب وغيره */
+        @JavascriptInterface
+        public boolean shareImage(String base64, String text) {
+            try {
+                byte[] data = Base64.decode(base64, Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getCacheDir(), "share");
+                if (!dir.exists()) dir.mkdirs();
+                java.io.File f = new java.io.File(dir, "bayya3-" + System.currentTimeMillis() + ".png");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(data); }
+                Uri u = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, "ps.hikaya.basel.files", f);
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("image/png");
+                i.putExtra(Intent.EXTRA_STREAM, u);
+                if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> { try { startActivity(Intent.createChooser(i, "شارك")); } catch (Exception ignored) { } });
+                return true;
+            } catch (Exception e) { return false; }
+        }
+
         @JavascriptInterface
         public boolean printImage(String base64) {
             SunmiPrinterService p = printer;

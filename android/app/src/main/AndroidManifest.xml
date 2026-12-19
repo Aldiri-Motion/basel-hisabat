@@ -29,5 +29,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- مشاركة صور الفواتير وكشوف الحساب (واتساب وغيره) -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="ps.hikaya.basel.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
+        </provider>
     </application>
 </manifest>
