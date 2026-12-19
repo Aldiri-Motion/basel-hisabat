@@ -223,23 +223,14 @@ function showTab(quiet) {
 async function render() {
   const root = $('#root');
   let u; try { u = await DB.user(); } catch (e) { u = null; }
-  if (u && u.locked) {
-    const msg = encodeURIComponent('مرحبا، بدي أفعّل جهاز جديد على بيّاع\nالإيميل: ' + (u.email || '') + '\nكود الجهاز: ' + u.code);
-    root.innerHTML = `<div class="card login" style="text-align:center"><div class="lbrand" style="justify-content:center">${logoImg('lmark')}<div style="text-align:start"><div class="lname">${APP}</div><div class="muted" style="font-size:14px">حسابات وبضاعة المحل</div></div></div>
-      <div style="font-size:44px;line-height:1">🔒</div>
-      <h1 style="font-size:22px;margin:4px 0">هاد الجهاز لسا مش مفعّل</h1>
-      <p class="muted" style="margin:0">اشتراكك بيفتح على جهاز واحد بس. إذا بدّك تشتغل من هاد الجهاز، ابعت الكود لحكاية وبنفعّله خلال دقايق (والجهاز القديم بيتسكّر لحاله):</p>
-      <div dir="ltr" style="font:800 34px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:6px;background:var(--soft);border:2px dashed var(--line);border-radius:16px;padding:14px">${esc(u.code || '------')}</div>
-      <a class="btn" href="https://wa.me/${SUPPORT_WA}?text=${msg}" target="_blank" rel="noopener" style="text-decoration:none">ابعت الكود عالواتس</a>
-      <button class="btn ghost" id="lkRe">فعّلوه؟ اضغط هون</button>
-      <button type="button" class="linkb" id="lkOut">خروج</button></div>`;
-    $('#lkRe').onclick = async () => { $('#lkRe').disabled = true; $('#lkRe').textContent = 'لحظة...'; let u2 = null; try { u2 = await DB.user(); } catch (e) {} if (u2 && !u2.locked && !u2.notAdmin) { await refresh(); render(); toast('تفعّل الجهاز ✓'); } else { $('#lkRe').disabled = false; $('#lkRe').textContent = 'فعّلوه؟ اضغط هون'; toast('لسا مش مفعّل'); } };
-    $('#lkOut').onclick = async () => { await DB.logout(); render(); };
-    return;
+  if (u && u.locked) { // الحساب انفتح على جهاز تاني: هاد الجهاز بيطلع لحاله
+    try { await DB.logout(); } catch (e) {}
+    S.kicked = true; u = null;
   }
   if (!u || u.notAdmin) {
     root.innerHTML = `<form class="card login" id="lg"><div class="lbrand">${logoImg('lmark')}<div><div class="lname">${APP}</div><div class="muted" style="font-size:14px">حسابات وبضاعة المحل</div></div></div><h1 style="font-size:22px">دخول</h1>
       ${u && u.notAdmin ? '<p style="color:var(--bad)">هاد الحساب مش حساب صاحب المحل</p>' : ''}
+      ${S.kicked ? '<p style="margin:0;padding:10px 12px;border-radius:12px;background:var(--soft)">🔒 حسابك انفتح على جهاز تاني، فتسكّر هون. إذا بدّك تشتغل من هاد الجهاز ادخل من جديد.</p>' : ''}
       <label>الإيميل<input name="e" type="email" required autocomplete="username"></label>
       <label>كلمة السر${pwBox('p', 'current-password')}</label>
       <button class="btn">ادخل</button>
@@ -1282,8 +1273,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.0';
-const APP_LABEL = '1.0.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.1';
+const APP_LABEL = '1.0.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1852,6 +1843,8 @@ function netDraw() {
     : `🔄 ${syncing ? 'عم نرفع' : 'بتستنّى ترفع'} <b>${pending}</b> ${pending === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت…`;
 }
 if (DB.onStatus) DB.onStatus(st => { NET = st; netDraw(); });
+async function checkKick() { if (!DB.LIVE || document.hidden || !S.acct) return; try { const u = await DB.user(); if (u && u.locked) render(); } catch (e) {} }
+document.addEventListener('visibilitychange', checkKick); setInterval(checkKick, 60000);
 window.onDBOnline = async () => { try { const u = await DB.user(); if (!u || u.offline) return; if (u.locked || u.expired || u.notAdmin) return render(); S.acct = u.acct || S.acct; await refresh(); await loadData(); showTab(true); } catch (e) {} };
 window.onDBSynced = async n => { toast(`✅ رفعنا ${n} ${n === 1 ? 'عملية' : 'عمليات'} عملتها بدون نت`); try { await refresh(); await loadData(); showTab(true); } catch (e) {} };
 

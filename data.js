@@ -245,7 +245,7 @@ window.DB = (() => {
       if (ok) { try { localStorage.setItem(UK, JSON.stringify({ id: data.session.user.id, email, vendor: false, acct })); } catch (e) {} }
       return ok ? Object.assign(data.session.user, { vendor: false, acct }) : { notAdmin: true, email };
     },
-    async login(email, password) { chk(await sb.auth.signInWithPassword({ email, password })); },
+    async login(email, password) { chk(await sb.auth.signInWithPassword({ email, password })); try { await sb.rpc('device_takeover', { lbl: devLabel() }); } catch (e) {} }, // آخر جهاز بيدخل هو اللي بيشتغل
     async logout() { if (LIVE) { try { localStorage.removeItem(UK); } catch (e) {} await sb.auth.signOut(); } },
     async devices() { return chk(await sb.rpc('device_list')) || []; },
     async deviceSet(id, ok) { chk(await sb.rpc('device_set', { did: id, ok })); },
