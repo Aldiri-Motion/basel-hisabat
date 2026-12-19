@@ -1406,7 +1406,7 @@ function backupNow() {
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
 const APP_VER = '2.5.1';
-const APP_LABEL = '1.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_LABEL = '1.4.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1432,8 +1432,8 @@ async function applyUpdate() {
   document.body.appendChild(ov);
   // الشغل الحقيقي بيصير بالأول، والعداد بيكمّل بهدوء
   const work = (async () => {
-    try { await Promise.all(['./', 'index.html', 'app.js', 'data.js', 'config.js', 'sw.js', 'version.json'].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); } catch (e) {}
     try { if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } } catch (e) {}
+    try { await Promise.all(['./', 'index.html', 'app.js', 'i18n.js', 'data.js', 'config.js', 'sw.js', 'version.json'].map(u => fetch(u, { cache: 'reload' }).catch(() => {}))); } catch (e) {}
     try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) await reg.update(); } catch (e) {}
   })();
   const t0 = Date.now();
