@@ -1067,7 +1067,7 @@ function pPurch() {
 
 
 /* ----- المخزون: قديش ضايل بضاعة ----- */
-let stockF = 'all', stockQ = '', stOpen = null; // stOpen: التصنيفات المفتوحة
+let stockF = 'all', stockQ = '', stCat = null; // stCat: المجموعة اللي فايت عليها (null = كل المجموعات)
 function pStock() {
   const cn = id => (S.cats.find(c => c.id === id) || {}).name || 'بدون تصنيف';
   const all = S.prods.filter(p => inShop(p.shop_id) && p.active);
@@ -1107,25 +1107,29 @@ function pStock() {
     const q = stockQ.trim();
     const L = all.filter(p => (stockF === 'all' || state(p) === stockF) && (!q || pText(p).includes(q))).sort((x, y) => x.stock - y.stock);
     const stName = { out: 'خلص', low: 'قرّب يخلص', ok: 'متوفر' };
-    const rowOf = p => { const st = state(p), sub = [pExtra(p)].filter(Boolean).join(' · '); return `<div class="sti s-${st}">
+    const rowOf = (p, catName) => { const st = state(p), sub = [catName, pExtra(p)].filter(Boolean).join(' · '); return `<div class="sti s-${st}">
         <img class="sti-i" src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}">
         <div class="sti-m" data-ed="${esc(p.id)}" title="اضغط لتعديل الصنف"><b>${esc(p.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
         <div class="sti-q"><b>${fq(p.stock)}</b> <small>${esc(p.unit || '')}</small><span>${stName[st]}</span></div>
         <div class="sti-v"><small>قيمته عليك</small>${esc(money(Math.max(0, p.stock) * (+p.cost || 0)))}</div>
         <div class="sti-a"><button class="btn ghost sm sti-in" data-in="${esc(p.id)}">+ وصل</button><button class="btn ghost sm" data-fix="${esc(p.id)}">عدّل</button></div>
       </div>`; };
-    if (!L.length) { $('#stT').innerHTML = `<div class="card empty">${all.length ? (q ? 'ما في صنف بهاد الاسم' : stockF === 'low' ? 'ما في أصناف قرّبت تخلص ✓' : 'ما في أصناف خلصت ✓') : `ما في أصناف لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف أول صنف</button>`}</div>`; }
-    else {
-      // كل تصنيف قائمة لحاله، بترتيب التصنيفات، و«بدون تصنيف» آخر إشي
-      const cats = S.cats.filter(c => c.shop_id === S.shop).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0));
-      const groups = [...cats.map(c => ({ id: c.id, name: c.name })), { id: '', name: 'بدون تصنيف' }]
-        .map(g => ({ ...g, L: L.filter(p => (p.category_id || '') === g.id || (!g.id && !cats.some(c => c.id === p.category_id))).sort((a, b) => a.name.localeCompare(b.name, 'ar')) }))
-        .filter(g => g.L.length);
-      if (!stOpen) stOpen = new Set(all.length <= 25 ? groups.map(g => g.id) : []);
-      const force = !!q || stockF !== 'all';
-      $('#stT').innerHTML = groups.map(g => { const lo = g.L.filter(p => state(p) === 'low').length, ou = g.L.filter(p => state(p) === 'out').length, op = force || stOpen.has(g.id);
-        return `<section class="stg${op ? ' open' : ''}"><button class="stg-h" data-cat="${esc(g.id)}" aria-expanded="${op}"><b>${esc(g.name)}</b><small>${g.L.length} صنف${lo ? ` · <span class="w">${lo} قرّب يخلص</span>` : ''}${ou ? ` · <span class="o">${ou} خلص</span>` : ''}</small><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
-          <div class="stg-b">${op ? g.L.map(rowOf).join('') : ''}</div></section>`; }).join('');
+    const cats = S.cats.filter(c => c.shop_id === S.shop).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0));
+    const inCat = (p, id) => id ? p.category_id === id : !cats.some(c => c.id === p.category_id);
+    const groups = [...cats.map(c => ({ id: c.id, name: c.name })), { id: '', name: 'بدون تصنيف' }].map(g => ({ ...g, L: all.filter(p => inCat(p, g.id)) })).filter(g => g.L.length || g.id);
+    const byName = (a, b) => a.name.localeCompare(b.name, 'ar');
+    const empty = msg => `<div class="card empty">${msg}</div>`;
+    if (!all.length) { $('#stT').innerHTML = empty(`ما في أصناف لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف أول صنف</button>`); }
+    else if (q || stockF !== 'all') { // بحث أو «قرّب يخلص/خلص»: كل النتايج مع اسم مجموعتها
+      $('#stT').innerHTML = L.length ? `<div class="stl-list">${L.slice().sort(byName).map(p => rowOf(p, cn(p.category_id))).join('')}</div>` : empty(q ? 'ما في صنف بهاد الاسم' : stockF === 'low' ? 'ما في أصناف قرّبت تخلص ✓' : 'ما في أصناف خلصت ✓');
+    } else if (stCat === null || !groups.some(g => g.id === stCat)) { stCat = null; // كل المجموعات
+      $('#stT').innerHTML = `<div class="stgrid">${groups.map(g => { const lo = g.L.filter(p => state(p) === 'low').length, ou = g.L.filter(p => state(p) === 'out').length, pics = g.L.slice(0, 4);
+        return `<button class="stc" data-cat="${esc(g.id)}"><span class="stc-p n${Math.max(1, pics.length)}">${pics.length ? pics.map(p => `<img src="${esc(img(p))}" alt="" loading="lazy">`).join('') : '<i></i>'}</span>
+          <b>${esc(g.name)}</b><small>${g.L.length ? g.L.length + ' صنف' : 'فاضية'}</small>${lo || ou ? `<em>${ou ? `<span class="o">${ou} خلص</span>` : ''}${lo ? `<span class="w">${lo} قرّب يخلص</span>` : ''}</em>` : ''}</button>`; }).join('')}</div>`;
+    } else { // جوّا مجموعة
+      const g = groups.find(x => x.id === stCat);
+      $('#stT').innerHTML = `<div class="stcat-h"><button class="btn ghost sm" data-back="1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg> كل المجموعات</button><h2>${esc(g.name)}</h2><small class="muted">${g.L.length} صنف</small></div>
+        ${g.L.length ? `<div class="stl-list">${g.L.slice().sort(byName).map(p => rowOf(p)).join('')}</div>` : empty(`ما في أصناف بهاي المجموعة لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف صنف هون</button>`)}`;
     }
     if ($('#stNew')) $('#stNew').onclick = stockNewProd;
     if ($('#stScan')) $('#stScan').onclick = () => camScan(onScan);
@@ -1134,7 +1138,8 @@ function pStock() {
   $('#stF').onclick = e => { const b = e.target.closest('[data-sf]'); if (b) { stockF = b.dataset.sf; pStock(); } };
   $('#stQ').oninput = e => { stockQ = e.target.value; draw(); };
   $('#stT').onclick = e => {
-    const bh = e.target.closest('[data-cat]'); if (bh) { const id = bh.dataset.cat; if (stOpen.has(id)) stOpen.delete(id); else stOpen.add(id); draw(); return; }
+    const bh = e.target.closest('[data-cat]'); if (bh) { stCat = bh.dataset.cat; draw(); window.scrollTo({ top: $('#stT').offsetTop - 90 }); return; }
+    if (e.target.closest('[data-back]')) { stCat = null; draw(); return; }
     const be = e.target.closest('[data-ed]'); if (be) { const p = S.prods.find(x => x.id === be.dataset.ed); if (p) { if (S.shop === 'all') S.shop = p.shop_id; productForm(p); } return; }
     const bi = e.target.closest('[data-in]'), bf = e.target.closest('[data-fix]');
     if (bi) stockMove(bi.dataset.in, 'add'); else if (bf) stockMove(bf.dataset.fix, 'set');
@@ -1150,7 +1155,7 @@ function pStock() {
 
 /* صنف جديد من قسم البضاعة: إذا المحلين مختارين بنسأل لأي محل */
 function stockNewProd() {
-  if (S.shop !== 'all') return productForm();
+  if (S.shop !== 'all') return productForm(null, stCat);
   open(`<h2 style="font-size:20px;margin:6px 0 14px">الصنف الجديد لأي محل؟</h2><div style="display:grid;gap:10px">${S.shops.map(s => `<button class="btn" data-ns="${esc(s.id)}" style="min-height:56px;font-size:18px">${esc(s.name)}</button>`).join('')}</div>`);
   $('#mod').onclick = e => { const b = e.target.closest('[data-ns]'); if (!b) return; S.shop = b.dataset.ns; try { localStorage.setItem('shop_sel', S.shop); } catch (x) {} close(); render().then(() => productForm()); };
 }
@@ -1300,8 +1305,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.4.0';
-const APP_LABEL = '1.2.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.4.1';
+const APP_LABEL = '1.2.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1557,10 +1562,10 @@ async function seedPreset() {
   lsSet('bayya3_seeded_' + S.shop, '1');
   try { for (let i = 0; i < pr.cats.length; i++) await DB.add('categories', { shop_id: S.shop, name: pr.cats[i], sort: i + 1 }); await refresh(); } catch (e) {}
 }
-function productForm(p) {
+function productForm(p, defCat) {
   const cats = S.cats.filter(c => c.shop_id === S.shop);
   const pr = preset();
-  p = p || { name: '', price: '', cost: '', stock: 0, unit: pr.unit, barcode: '', expiry: '', category_id: cats[0] ? cats[0].id : null, images: [], active: true, extra: {} };
+  p = p || { name: '', price: '', cost: '', stock: 0, unit: pr.unit, barcode: '', expiry: '', category_id: defCat || (defCat === '' ? null : cats[0] ? cats[0].id : null), images: [], active: true, extra: {} };
   const units = [...new Set([...pr.units, p.unit || pr.unit])], xf = pr.f.filter(k => XF[k]), ex = p.extra || {};
   const showExp = pr.f.includes('expiry') || !!p.expiry;
   let ims = (p.images || []).slice(0, 1);
