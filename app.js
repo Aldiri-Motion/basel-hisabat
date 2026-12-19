@@ -653,6 +653,94 @@ async function lookupBarcode(code) {
 /* ===== طابعة جهاز الكاشير المحمول (Sunmi) =====
    جوا تطبيق الأندرويد بيكون في window.SunmiPOS، فبنرسم الفاتورة كصورة (عشان العربي يطلع صح) ونبعتها للطابعة */
 const POS = () => (window.SunmiPOS && typeof window.SunmiPOS.printImage === 'function') ? window.SunmiPOS : null;
+/* ===== باركود للأصناف اللي ما عليها باركود =====
+   بنولّد رقم EAN-13 يبدأ بـ 20 (هاد المجال محجوز للاستعمال الداخلي بالمحلات، ما بيتعارض مع باركود الشركات)،
+   ومنطبعه ملصق (اسم + سعر + باركود) على طابعة الجهاز، أو على ورق A4 */
+const eanChk = d12 => { let t = 0; d12.split('').forEach((x, i) => { t += +x * (i % 2 ? 3 : 1); }); return String((10 - t % 10) % 10); };
+function genCode() {
+  const used = new Set(S.prods.map(p => p.barcode).filter(Boolean));
+  for (let k = 0; k < 50; k++) { let d = '20'; for (let i = 0; i < 10; i++) d += Math.floor(Math.random() * 10); d += eanChk(d); if (!used.has(d)) return d; }
+  return '';
+}
+const EAN_L = ['0001101', '0011001', '0010011', '0111101', '0100011', '0110001', '0101111', '0111011', '0110111', '0001011'];
+const EAN_G = EAN_L.map(c => c.split('').reverse().map(b => b === '1' ? '0' : '1').join(''));
+const EAN_R = EAN_L.map(c => c.split('').map(b => b === '1' ? '0' : '1').join(''));
+const EAN_P = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
+function eanBits(code) {
+  if (!/^\d{13}$/.test(code)) return null; const d = code.split('').map(Number), pat = EAN_P[d[0]];
+  let b = '101'; for (let i = 1; i <= 6; i++) b += (pat[i - 1] === 'L' ? EAN_L : EAN_G)[d[i]]; b += '01010'; for (let i = 7; i <= 12; i++) b += EAN_R[d[i]]; return b + '101';
+}
+/* ملصق واحد: عرضه 384 نقطة (طابعة ٥٨ ملم) */
+function labelCanvas(p) {
+  const W = 384, H = 250, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = '#000'; c.direction = 'rtl'; c.textAlign = 'center';
+  const F = (sz, w = 600) => `${w} ${sz}px Plex, "Segoe UI", Tahoma, sans-serif`;
+  c.font = F(16, 500); c.fillText((S.set && S.set.business_name) || shopName(p.shop_id) || '', W / 2, 22);
+  c.font = F(24, 700); let nm = p.name; while (c.measureText(nm).width > W - 20 && nm.length > 4) nm = nm.slice(0, -2); if (nm !== p.name) nm += '…'; c.fillText(nm, W / 2, 54);
+  c.font = F(30, 800); c.fillText(money(p.price), W / 2, 92);
+  const bits = eanBits(p.barcode || '');
+  if (bits) {
+    const m = 3, bw = bits.length * m, x0 = Math.round((W - bw) / 2), y0 = 106, h = 104;
+    for (let i = 0; i < bits.length; i++) if (bits[i] === '1') { const guard = i < 3 || (i >= 45 && i < 50) || i >= 92; c.fillRect(x0 + i * m, y0, m, h + (guard ? 10 : 0)); }
+    c.direction = 'ltr'; c.font = F(20, 600); c.fillText(p.barcode, W / 2, y0 + h + 32);
+  } else if (p.barcode) { c.direction = 'ltr'; c.font = F(22, 600); c.fillText(p.barcode, W / 2, 160); }
+  return cv;
+}
+async function printLabels(list) {
+  list = list.filter(p => p.barcode);
+  if (!list.length) return toast('ما في أصناف عليها باركود للطباعة');
+  open(`<h2>اطبع ملصقات باركود</h2><p class="muted" style="margin-top:0">الصق الملصق على الصنف، ولما تمسحه بالكاشير بينضاف للفاتورة.</p>
+    <div class="ordl">${list.map((p, i) => `<label class="ordi" style="grid-template-columns:minmax(0,1fr) 74px auto"><span><b>${esc(p.name)}</b><small dir="ltr" style="text-align:right">${esc(p.barcode)} · ${esc(money(p.price))}</small></span><input type="number" inputmode="numeric" min="0" step="1" value="1" data-lq="${i}" aria-label="كم ملصق"><em>ملصق</em></label>`).join('')}</div>
+    <div style="margin-top:12px;text-align:center"><img id="lbPrev" alt="شكل الملصق" style="width:240px;border:1px solid var(--line);border-radius:8px;background:#fff"></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="lbGo">${POS() ? 'اطبع على الطابعة' : 'اطبع'}</button><button class="btn ghost" data-x>سكّر</button></div>`);
+  try { await document.fonts.ready; } catch (e) {}
+  $('#lbPrev').src = labelCanvas(list[0]).toDataURL('image/png');
+  $('#lbGo').onclick = async () => {
+    const jobs = []; list.forEach((p, i) => { const n = Math.min(200, Math.max(0, Math.round(+$(`[data-lq="${i}"]`).value || 0))); for (let k = 0; k < n; k++) jobs.push(p); });
+    if (!jobs.length) return toast('اكتب كم ملصق بدك');
+    const pos = POS();
+    if (pos) { // طابعة جهاز الكاشير: ملصق ورا ملصق
+      const imgs = new Map(list.map(p => [p.id, labelCanvas(p).toDataURL('image/png').split(',')[1]]));
+      try { for (const p of jobs) { if (pos.printImage(imgs.get(p.id)) === false) { toast('الطابعة مش جاهزة، جرّب كمان مرة'); return; } } toast(`عم يطبع ${jobs.length} ملصق…`); close(); } catch (e) { toast('صار خطأ بالطباعة: ' + e.message); }
+      return;
+    }
+    // ورق A4: ٣ ملصقات بالسطر
+    const urls = new Map(list.map(p => [p.id, labelCanvas(p).toDataURL('image/png')]));
+    const html = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ملصقات باركود</title><style>@page{size:A4;margin:8mm}body{margin:0}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}.g img{width:100%;border:0.3mm dashed #bbb;break-inside:avoid}</style></head><body><div class="g">${jobs.map(p => `<img src="${urls.get(p.id)}">`).join('')}</div></body></html>`;
+    if (window.SunmiPOS) { // جوا تطبيق الأندرويد بدون طابعة: منبعت صورة الملصقات
+      const per = 3, rows = Math.ceil(jobs.length / per), cv = document.createElement('canvas'); cv.width = 384 * per + 20 * (per + 1); cv.height = rows * 270 + 20;
+      const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, cv.width, cv.height);
+      const lc = new Map(list.map(p => [p.id, labelCanvas(p)])); jobs.forEach((p, i) => c.drawImage(lc.get(p.id), 20 + (i % per) * 404, 20 + Math.floor(i / per) * 270));
+      if (typeof window.SunmiPOS.shareImage === 'function' && window.SunmiPOS.shareImage(cv.toDataURL('image/png').split(',')[1], '')) return;
+      return toast('حدّث تطبيق بيّاع من is.gd/bayya3');
+    }
+    const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-9999px'; document.body.appendChild(f);
+    f.contentDocument.open(); f.contentDocument.write(html); f.contentDocument.close();
+    const imgs = [...f.contentDocument.images]; await Promise.all(imgs.map(im => im.complete ? 0 : new Promise(r => { im.onload = im.onerror = r; })));
+    f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000);
+  };
+}
+/* الأصناف اللي ما عليها باركود: منولّدلها كلها مرة وحدة ومنطبع ملصقاتها */
+function noBarcodeSheet() {
+  const L = S.prods.filter(p => p.shop_id === S.shop && p.active && !String(p.barcode || '').trim()).sort(byNameAr);
+  const withGen = S.prods.filter(p => p.shop_id === S.shop && p.active && /^20\d{11}$/.test(p.barcode || '')).sort(byNameAr);
+  open(`<h2>أصناف بدون باركود</h2>
+    <p class="muted" style="margin-top:0">${L.length ? `في ${L.length} صنف ما عليهم باركود. منعطي كل واحد باركود خاص فيك ومنطبعلك ملصقاته، أو بتضل تبيعهم من الكاشير بالبحث بالاسم.` : 'كل أصنافك عليها باركود ✓'}</p>
+    ${L.length ? `<div class="ordl">${L.map(p => `<label class="ordi" style="grid-template-columns:22px minmax(0,1fr) auto"><input type="checkbox" data-nb="${esc(p.id)}" checked><span><b>${esc(p.name)}</b><small>${esc(money(p.price))}</small></span><em></em></label>`).join('')}</div>
+      <button class="btn" id="nbGo" style="width:100%;margin-top:12px">اعطيهم باركود واطبع الملصقات</button>` : ''}
+    ${withGen.length ? `<button class="btn ghost" id="nbRe" style="width:100%;margin-top:10px">اطبع ملصقات الأصناف اللي أخدت باركود من بيّاع (${withGen.length})</button>` : ''}`);
+  if ($('#nbRe')) $('#nbRe').onclick = () => printLabels(withGen);
+  if ($('#nbGo')) $('#nbGo').onclick = async () => {
+    const ids = $$('[data-nb]').filter(x => x.checked).map(x => x.dataset.nb); if (!ids.length) return toast('اختار صنف واحد على الأقل');
+    const b = $('#nbGo'); b.disabled = true; b.textContent = 'لحظة…';
+    try {
+      for (const id of ids) { const p = S.prods.find(x => x.id === id); const code = genCode(); await DB.put('products', id, { barcode: code }); p.barcode = code; }
+      await refresh(); toast(`صار عند ${ids.length} صنف باركود ✓`);
+      printLabels(S.prods.filter(p => ids.includes(p.id)));
+    } catch (e) { b.disabled = false; b.textContent = 'اعطيهم باركود واطبع الملصقات'; toast(e.message); }
+  };
+}
+
 function receiptImage(r) {
   const W = 384, P = 10, cv = document.createElement('canvas'); cv.width = W; cv.height = 4000;
   const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, W, cv.height); c.fillStyle = '#000'; c.direction = 'rtl';
@@ -1500,8 +1588,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.7.0';
-const APP_LABEL = '1.6'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.7.1';
+const APP_LABEL = '1.6.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1735,7 +1823,7 @@ const byNameAr = (a, b) => a.name.localeCompare(b.name, 'ar');
 let prCat = null; // المجموعة اللي فايت عليها بقسم الأصناف
 function pProducts() {
   const cn = id => (S.cats.find(c => c.id === id) || {}).name || 'بدون تصنيف';
-  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">امسح باركود</button></div><div id="plist"></div>`;
+  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">امسح باركود</button><button class="btn ghost" id="pNoBc">أصناف بدون باركود${(n => n ? ` (${n})` : '')(S.prods.filter(p => p.shop_id === S.shop && p.active && !String(p.barcode || '').trim()).length)}</button></div><div id="plist"></div>`;
   const row = (p, catName) => { const pr = p.price - (+p.cost || 0), st = pState(p); return `<div class="pri s-${st}">
       <img class="sti-i" src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}">
       <div class="sti-m" data-ed="${esc(p.id)}"><b>${esc(p.name)}${p.active ? '' : ' <span class="badge">موقّف</span>'}</b>${catName || pExtra(p) ? `<small>${esc([catName, pExtra(p)].filter(Boolean).join(' · '))}</small>` : ''}
@@ -1754,6 +1842,7 @@ function pProducts() {
   draw(); $('#pq').oninput = draw;
   $('#newP').onclick = () => productForm(null, prCat);
   $('#pScan').onclick = () => camScan(onScan);
+  $('#pNoBc').onclick = noBarcodeSheet;
   $('#plist').onclick = async e => {
     const bc = e.target.closest('[data-cat]'); if (bc) { prCat = bc.dataset.cat; draw(); window.scrollTo({ top: 0 }); return; }
     if (e.target.closest('[data-back]')) { prCat = null; draw(); return; }
@@ -1808,7 +1897,7 @@ function productForm(p, defCat) {
       <div class="stk2 pkOnly ${pk0 ? '' : 'hide'}"><label><b class="pkB">${esc(pkD.u)}</b><input id="stB" type="number" inputmode="numeric" min="0" step="1" value="${pk0 ? Math.floor(Math.max(0, +p.stock) / pk0.n + 1e-9) : 0}"></label><span class="plus">و</span><label><b class="pkS">${esc(p.unit || pr.unit)}</b> فلت<input id="stS" type="number" inputmode="decimal" min="0" step="any" value="${pk0 ? fq(Math.max(0, +p.stock) - Math.floor(Math.max(0, +p.stock) / pk0.n + 1e-9) * pk0.n) : 0}"></label></div>
       <label class="stk1 ${pk0 ? 'hide' : ''}"><span class="sr"><b class="pkS">${esc(p.unit || pr.unit)}</b></span><input name="stock" type="number" step="0.001" required value="${esc(p.stock)}"></label>
       <small class="muted" id="stT"></small></div>
-    <div class="grid2"><label>باركود الصنف<div class="bcRow"><input name="barcode" inputmode="numeric" autocomplete="off" placeholder="امسحه أو اكتبه" value="${esc(p.barcode || '')}"><button type="button" class="btn ghost" id="bcCam" title="امسح بالكاميرا"></button></div><small class="muted" id="bcMsg">امسح بالمسدس أو بالكاميرا وبننزّله لحاله</small></label></div>
+    <div class="grid2"><label>باركود الصنف<div class="bcRow"><input name="barcode" inputmode="numeric" autocomplete="off" placeholder="امسحه أو اكتبه" value="${esc(p.barcode || '')}"><button type="button" class="btn ghost" id="bcCam" title="امسح بالكاميرا"></button></div><small class="muted" id="bcMsg">امسح بالمسدس أو بالكاميرا وبننزّله لحاله</small><span class="row" style="gap:12px;margin-top:4px"><button type="button" class="linkb" id="bcGen">ما عليه باركود؟ اعطيه واحد</button>${p.id && p.barcode ? '<button type="button" class="linkb" id="bcPr">اطبع ملصق</button>' : ''}</span></label></div>
     <div class="grid2">${showExp ? `<label>تاريخ الانتهاء (اختياري)<input name="expiry" type="date" value="${esc(p.expiry || '')}"></label>` : '<span></span>'}<label class="tog" style="margin-top:22px"><input type="checkbox" name="active" ${p.active ? 'checked' : ''}> الصنف شغّال</label></div>
     <button class="btn" id="psv">احفظ</button></form>`);
   const th = () => { $('#th').innerHTML = ims.length ? ims.map((u, i) => `<div><img src="${esc(u)}" alt=""><button type="button" data-ri="${i}" aria-label="شيل الصورة">×</button></div>`).join('') : '<span class="muted" style="font-size:14px">ما في صورة لسا</span>'; };
@@ -1848,6 +1937,9 @@ function productForm(p, defCat) {
     } else bcMsg.innerHTML = '✓ <b dir="ltr">' + esc(code) + '</b> · صنف جديد، اكتب اسمه وسعره';
   };
   $('#bcCam').onclick = () => camScan(gotBc);
+  let genC = '';
+  $('#bcGen').onclick = () => { const c = genCode(); genC = c; bcIn.value = c; bcMsg.innerHTML = '✓ باركود خاص فيك: <b dir="ltr">' + esc(c) + '</b> · احفظ الصنف واطبع ملصقه'; };
+  if ($('#bcPr')) $('#bcPr').onclick = () => printLabels([{ ...p, name: $('#pf2 [name=name]').value.trim() || p.name, price: +$('#pf2 [name=price]').value || p.price, barcode: bcIn.value.trim() }]);
   bcIn.addEventListener('keydown', e => { if (e.key === 'Enter') setTimeout(() => gotBc(bcIn.value), 0); });
   bcIn.addEventListener('change', () => gotBc(bcIn.value));
   if (!p.id && p.barcode && !p.name) gotBc(p.barcode);
@@ -1860,7 +1952,7 @@ function productForm(p, defCat) {
     if (pkOn()) { if (unitB() === row.unit) return toast(`الـ${row.unit} الكبير لازم يكون غير الـ${row.unit} اللي بتبيعه`); e2.pk = { u: unitB(), n: pkN() }; } else delete e2.pk;
     if (xf.length || p.extra || pkOn()) row.extra = e2;
     if (row.barcode && S.prods.some(x => x.barcode === row.barcode && x.id !== p.id && x.shop_id === S.shop)) return toast('هاد الباركود مستعمل لصنف ثاني');
-    try { if (p.id) await DB.put('products', p.id, row); else await DB.add('products', row); close(); await refresh(); showTab(true); toast(p.id ? 'انحفظ الصنف' : 'انضاف الصنف للبضاعة ✓'); } catch (err) { toast(err.message); }
+    try { if (p.id) await DB.put('products', p.id, row); else await DB.add('products', row); close(); await refresh(); showTab(true); toast(p.id ? 'انحفظ الصنف' : 'انضاف الصنف للبضاعة ✓'); if (genC && row.barcode === genC) printLabels([{ ...row, id: p.id || 'new' }]); } catch (err) { toast(err.message); }
   };
 }
 
