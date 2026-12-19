@@ -1114,22 +1114,16 @@ function pStock() {
         <div class="sti-v"><small>قيمته عليك</small>${esc(money(Math.max(0, p.stock) * (+p.cost || 0)))}</div>
         <div class="sti-a"><button class="btn ghost sm sti-in" data-in="${esc(p.id)}">+ وصل</button><button class="btn ghost sm" data-fix="${esc(p.id)}">عدّل</button></div>
       </div>`; };
-    const cats = S.cats.filter(c => c.shop_id === S.shop).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0));
-    const inCat = (p, id) => id ? p.category_id === id : !cats.some(c => c.id === p.category_id);
-    const groups = [...cats.map(c => ({ id: c.id, name: c.name })), { id: '', name: 'بدون تصنيف' }].map(g => ({ ...g, L: all.filter(p => inCat(p, g.id)) })).filter(g => g.L.length || g.id);
-    const byName = (a, b) => a.name.localeCompare(b.name, 'ar');
+    const groups = catGroups(all), byName = byNameAr;
     const empty = msg => `<div class="card empty">${msg}</div>`;
     if (!all.length) { $('#stT').innerHTML = empty(`ما في أصناف لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف أول صنف</button>`); }
     else if (q || stockF !== 'all') { // بحث أو «قرّب يخلص/خلص»: كل النتايج مع اسم مجموعتها
       $('#stT').innerHTML = L.length ? `<div class="stl-list">${L.slice().sort(byName).map(p => rowOf(p, cn(p.category_id))).join('')}</div>` : empty(q ? 'ما في صنف بهاد الاسم' : stockF === 'low' ? 'ما في أصناف قرّبت تخلص ✓' : 'ما في أصناف خلصت ✓');
     } else if (stCat === null || !groups.some(g => g.id === stCat)) { stCat = null; // كل المجموعات
-      $('#stT').innerHTML = `<div class="stgrid">${groups.map(g => { const lo = g.L.filter(p => state(p) === 'low').length, ou = g.L.filter(p => state(p) === 'out').length, pics = g.L.slice(0, 4);
-        return `<button class="stc" data-cat="${esc(g.id)}"><span class="stc-p n${Math.max(1, pics.length)}">${pics.length ? pics.map(p => `<img src="${esc(img(p))}" alt="" loading="lazy">`).join('') : '<i></i>'}</span>
-          <b>${esc(g.name)}</b><small>${g.L.length ? g.L.length + ' صنف' : 'فاضية'}</small>${lo || ou ? `<em>${ou ? `<span class="o">${ou} خلص</span>` : ''}${lo ? `<span class="w">${lo} قرّب يخلص</span>` : ''}</em>` : ''}</button>`; }).join('')}</div>`;
+      $('#stT').innerHTML = catTiles(groups);
     } else { // جوّا مجموعة
       const g = groups.find(x => x.id === stCat);
-      $('#stT').innerHTML = `<div class="stcat-h"><button class="btn ghost sm" data-back="1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg> كل المجموعات</button><h2>${esc(g.name)}</h2><small class="muted">${g.L.length} صنف</small></div>
-        ${g.L.length ? `<div class="stl-list">${g.L.slice().sort(byName).map(p => rowOf(p)).join('')}</div>` : empty(`ما في أصناف بهاي المجموعة لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف صنف هون</button>`)}`;
+      $('#stT').innerHTML = catHead(g) + `${g.L.length ? `<div class="stl-list">${g.L.slice().sort(byName).map(p => rowOf(p)).join('')}</div>` : empty(`ما في أصناف بهاي المجموعة لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف صنف هون</button>`)}`;
     }
     if ($('#stNew')) $('#stNew').onclick = stockNewProd;
     if ($('#stScan')) $('#stScan').onclick = () => camScan(onScan);
@@ -1305,8 +1299,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.4.1';
-const APP_LABEL = '1.2.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.4.2';
+const APP_LABEL = '1.2.5'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1518,23 +1512,45 @@ function stockMove(id, mode) {
   setTimeout(() => inp.focus(), 50);
 }
 
+/* ===== مجموعات الأصناف (حسب التصنيف): كروت بتفوت عليها — بقسم البضاعة وقسم الأصناف ===== */
+const pState = p => p.stock <= 0 ? 'out' : p.stock <= 5 ? 'low' : 'ok';
+function catGroups(all) {
+  const cats = S.cats.filter(c => c.shop_id === S.shop).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0));
+  const inCat = (p, id) => id ? p.category_id === id : !cats.some(c => c.id === p.category_id);
+  return [...cats.map(c => ({ id: c.id, name: c.name })), { id: '', name: 'بدون تصنيف' }].map(g => ({ ...g, L: all.filter(p => inCat(p, g.id)) })).filter(g => g.L.length || g.id);
+}
+const catTiles = groups => `<div class="stgrid">${groups.map(g => { const lo = g.L.filter(p => pState(p) === 'low').length, ou = g.L.filter(p => pState(p) === 'out').length, pics = g.L.slice(0, 4);
+  return `<button class="stc" data-cat="${esc(g.id)}"><span class="stc-p n${Math.max(1, pics.length)}">${pics.length ? pics.map(p => `<img src="${esc(img(p))}" alt="" loading="lazy">`).join('') : '<i></i>'}</span>
+    <b>${esc(g.name)}</b><small>${g.L.length ? g.L.length + ' صنف' : 'فاضية'}</small>${lo || ou ? `<em>${ou ? `<span class="o">${ou} خلص</span>` : ''}${lo ? `<span class="w">${lo} قرّب يخلص</span>` : ''}</em>` : ''}</button>`; }).join('')}</div>`;
+const catHead = g => `<div class="stcat-h"><button class="btn ghost sm" data-back="1"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg> كل المجموعات</button><h2>${esc(g.name)}</h2><small class="muted">${g.L.length} صنف</small></div>`;
+const byNameAr = (a, b) => a.name.localeCompare(b.name, 'ar');
+
 /* ----- الأصناف ----- */
+let prCat = null; // المجموعة اللي فايت عليها بقسم الأصناف
 function pProducts() {
   const cn = id => (S.cats.find(c => c.id === id) || {}).name || 'بدون تصنيف';
-  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">امسح باركود</button></div><div class="list" id="plist"></div>`;
+  $('#panel').innerHTML = `<div class="row" style="margin-bottom:12px"><input id="pq" type="search" placeholder="دوّر بالاسم أو الباركود" style="flex:1;min-width:180px"><button class="btn" id="newP">+ صنف جديد</button><button class="btn ghost" id="pScan">امسح باركود</button></div><div id="plist"></div>`;
+  const row = (p, catName) => { const pr = p.price - (+p.cost || 0), st = pState(p); return `<div class="pri s-${st}">
+      <img class="sti-i" src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}">
+      <div class="sti-m" data-ed="${esc(p.id)}"><b>${esc(p.name)}${p.active ? '' : ' <span class="badge">موقّف</span>'}</b>${catName || pExtra(p) ? `<small>${esc([catName, pExtra(p)].filter(Boolean).join(' · '))}</small>` : ''}
+        <span class="pri-p"><span>عليك <b>${esc(money(p.cost))}</b></span><span>بتبيعه <b>${esc(money(p.price))}</b></span><span>ربحه <b style="color:${pr > 0 ? 'var(--ok)' : 'var(--bad)'}">${esc(money(pr))}</b></span></span></div>
+      <div class="sti-q"><b>${fq(p.stock)}</b> <small>${esc(p.unit || '')}</small>${p.expiry ? `<span class="pri-e">ينتهي <bdi dir="ltr">${esc(p.expiry)}</bdi></span>` : ''}</div>
+      <div class="sti-a"><button class="btn ghost sm" data-ed="${esc(p.id)}">تعديل</button><button class="btn ghost sm" data-dl="${esc(p.id)}">حذف</button></div></div>`; };
   const draw = () => {
     const q = $('#pq').value.trim();
-    const L = S.prods.filter(p => p.shop_id === S.shop && (!q || pText(p).includes(q)));
-    $('#plist').innerHTML = L.length ? L.map(p => { const pr = p.price - (+p.cost || 0); return `<div class="it"><img src="${esc(img(p))}" alt="">
-      <div><div class="t">${esc(p.name)} ${p.active ? '' : '<span class="badge">موقّف</span>'}</div>
-      <div class="s">${esc(cn(p.category_id))} · عليك <span class="price">${esc(money(p.cost))}</span> · بتبيعه <span class="price">${esc(money(p.price))}</span> · ربحه <b style="color:${pr > 0 ? 'var(--ok)' : 'var(--bad)'}">${esc(money(pr))}</b></div>
-      <div class="s">بالمحل <b style="color:${p.stock > 5 ? 'inherit' : 'var(--bad)'}">${fq(p.stock)} ${esc(p.unit || '')}</b>${p.expiry ? ' · ينتهي ' + esc(p.expiry) : ''}</div></div>
-      <div class="row" style="gap:6px"><button class="btn ghost sm" data-ed="${esc(p.id)}">تعديل</button><button class="btn ghost sm" data-dl="${esc(p.id)}">حذف</button></div></div>`; }).join('') : '<div class="empty">ما في أصناف لسا. اكبس «+ صنف جديد» وضيف أول صنف</div>';
+    const all = S.prods.filter(p => p.shop_id === S.shop), groups = catGroups(all);
+    if (!all.length) { $('#plist').innerHTML = '<div class="card empty">ما في أصناف لسا. اكبس «+ صنف جديد» وضيف أول صنف</div>'; return; }
+    if (q) { const L = all.filter(p => pText(p).includes(q)).sort(byNameAr); $('#plist').innerHTML = L.length ? `<div class="stl-list">${L.map(p => row(p, (S.cats.find(c => c.id === p.category_id) || {}).name || '')).join('')}</div>` : '<div class="card empty">ما في صنف بهاد الاسم</div>'; return; }
+    const g = prCat === null ? null : groups.find(x => x.id === prCat);
+    if (!g) { prCat = null; $('#plist').innerHTML = catTiles(groups); return; }
+    $('#plist').innerHTML = catHead(g) + (g.L.length ? `<div class="stl-list">${g.L.slice().sort(byNameAr).map(p => row(p)).join('')}</div>` : '<div class="card empty">ما في أصناف بهاي المجموعة لسا.</div>');
   };
   draw(); $('#pq').oninput = draw;
-  $('#newP').onclick = () => productForm();
+  $('#newP').onclick = () => productForm(null, prCat);
   $('#pScan').onclick = () => camScan(onScan);
   $('#plist').onclick = async e => {
+    const bc = e.target.closest('[data-cat]'); if (bc) { prCat = bc.dataset.cat; draw(); window.scrollTo({ top: 0 }); return; }
+    if (e.target.closest('[data-back]')) { prCat = null; draw(); return; }
     const ed = e.target.closest('[data-ed]'), dl = e.target.closest('[data-dl]');
     if (ed) productForm(S.prods.find(p => p.id === ed.dataset.ed));
     if (dl && await ask('بدك تحذف هاد الصنف؟', 'احذف')) { try { await DB.del('products', dl.dataset.dl); await refresh(); pProducts(); toast('انحذف'); } catch (err) { toast(err.message); } }
