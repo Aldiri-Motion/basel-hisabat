@@ -410,6 +410,11 @@ table.t th{font-weight:500}
 #sgf .lbrand{display:none}#sgf h1{margin-top:0}
 .lglinks a{text-decoration:none;display:inline-flex;align-items:center}
 .brandf .bf-t{display:grid;gap:1px;line-height:1.5}.brandf .bf-t small{font-size:12px;opacity:.85}
+
+/* اختيار الفترة (اليوم… كل الوقت): كله بسطر واحد بدون سحب */
+#perC{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px;overflow:visible;padding-bottom:0}
+#perC .chip{min-height:38px;padding:0 4px;font-size:14px;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:380px){#perC{gap:4px}#perC .chip{font-size:13px;padding:0 2px}}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>
