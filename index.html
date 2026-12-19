@@ -344,6 +344,25 @@ table.t th{font-weight:500}
 .vr-c{width:18px;height:18px;color:var(--mut)}[dir=ltr] .vr-c{transform:scaleX(-1)}
 .tsh{padding-inline-end:44px}
 .tsh-a{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tsh-a .btn{width:100%}
+
+/* قائمة البضاعة: كل صنف بسطر مرتّب */
+.stl{display:grid;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.sti{display:grid;grid-template-columns:52px minmax(0,1fr) auto;grid-template-areas:"i m q" "i a a";column-gap:12px;row-gap:8px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);border-inline-start:3px solid transparent}
+.sti:first-child{border-top:0}
+.sti.s-low{border-inline-start-color:#d4a03a}.sti.s-out{border-inline-start-color:var(--bad)}
+.sti-i{grid-area:i;width:52px;height:52px;border-radius:6px;object-fit:cover;background:var(--soft);cursor:pointer;align-self:start}
+.sti-m{grid-area:m;display:grid;gap:2px;cursor:pointer;min-width:0}.sti-m b{font-size:15.5px;line-height:1.35}.sti-m small{color:var(--mut);font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sti-q{grid-area:q;text-align:end;white-space:nowrap;line-height:1.3}.sti-q b{font-size:19px}.sti-q small{color:var(--mut);font-size:13px}
+.sti-q span{display:block;font-size:12.5px;font-weight:600;color:var(--ok)}.s-low .sti-q span,.s-low .sti-q b{color:light-dark(#8a5a00,#e2c27e)}.s-out .sti-q span,.s-out .sti-q b{color:var(--bad)}
+.sti-v{display:none}
+.sti-a{grid-area:a;display:flex;gap:8px;justify-content:flex-end}.sti-a .btn{min-height:34px;padding:0 14px}
+@media(min-width:760px){
+  .sti{grid-template-columns:52px minmax(0,1fr) 130px 120px auto;grid-template-areas:"i m v q a"}
+  .sti-v{display:grid;grid-area:v;text-align:end;font-weight:600}.sti-v small{color:var(--mut);font-weight:400;font-size:12.5px}
+}
+.sti-a .btn{min-height:32px;font-size:14px;padding:0 12px}.sti-in{color:var(--cink);border-color:color-mix(in srgb,var(--cink) 45%,var(--line))}
+.sti{padding:11px 14px}.sti-i{width:48px;height:48px}.sti{grid-template-columns:48px minmax(0,1fr) auto}
+@media(min-width:760px){.sti{grid-template-columns:48px minmax(0,1fr) 130px 120px auto}}
 </style>
 <div id="ov" class="ov hide"><div class="mod" id="mod"></div></div>
 <div id="toast" class="toast hide"></div>

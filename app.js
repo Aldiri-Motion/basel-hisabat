@@ -1097,7 +1097,7 @@ function pStock() {
         </div>
       </div>
     </div>
-    <div class="card"><div class="scroll"><table class="t" id="stT"></table></div></div>
+    <div class="stl" id="stT"></div>
     <div class="card" style="margin-top:12px;font-size:15px;line-height:1.9"><b>كيف بتتحرك البضاعة؟</b><br>
       كل إشي بينباع (من الكاشير، من «سجّل شو بعت اليوم»، أو من الواتس) بينقص منها لحاله.<br>
       لما توصلك بضاعة اضغط «+ وصل» جنب الصنف، أو سجّل فاتورة من «المشتريات».<br>
@@ -1106,8 +1106,14 @@ function pStock() {
   const draw = () => {
     const q = stockQ.trim();
     const L = all.filter(p => (stockF === 'all' || state(p) === stockF) && (!q || pText(p).includes(q))).sort((x, y) => x.stock - y.stock);
-    $('#stT').innerHTML = `<thead><tr><th>الصنف</th>${S.shop === 'all' ? '<th>المحل</th>' : ''}<th class="hm">التصنيف</th><th class="n">ضايل</th><th class="n hm">قيمته عليك</th><th>الحالة</th></tr></thead><tbody>` +
-      (L.length ? L.map(p => { const st = state(p); return `<tr><td><div style="display:flex;gap:10px;align-items:flex-start"><img src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}" style="width:54px;height:54px;border-radius:10px;object-fit:cover;flex:none;cursor:pointer;background:var(--soft)"><div><b data-ed="${esc(p.id)}" style="cursor:pointer" title="اضغط لتعديل الصنف">${esc(p.name)}</b>${pExtra(p) ? `<div class="muted" style="font-size:13px">${esc(pExtra(p))}</div>` : ''}<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm" data-in="${esc(p.id)}">+ وصل</button><button class="btn ghost sm" data-fix="${esc(p.id)}">عدّل</button></div></div></div></td>${S.shop === 'all' ? `<td>${esc(shopName(p.shop_id))}</td>` : ''}<td class="muted hm">${esc(cn(p.category_id))}</td><td class="n"><b style="font-size:17px;color:${st === 'ok' ? 'inherit' : 'var(--bad)'}">${fq(p.stock)}</b> ${esc(p.unit || '')}</td><td class="n hm">${esc(money(Math.max(0, p.stock) * (+p.cost || 0)))}</td><td>${st === 'out' ? '<span class="badge" style="background:#fde2e1;color:#9b1c1c">خلص</span>' : st === 'low' ? '<span class="badge" style="background:#fff1cc;color:#7a5200">قرّب يخلص</span>' : '<span class="badge" style="background:#d9f3e6;color:#13623f">متوفر</span>'}</td></tr>`; }).join('') : `<tr><td colspan="7" class="muted" style="padding:22px;text-align:center">ما في أصناف لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف أول صنف</button></td></tr>`) + '</tbody>';
+    const stName = { out: 'خلص', low: 'قرّب يخلص', ok: 'متوفر' };
+    $('#stT').innerHTML = L.length ? L.map(p => { const st = state(p), sub = [cn(p.category_id), pExtra(p)].filter(Boolean).join(' · '); return `<div class="sti s-${st}">
+        <img class="sti-i" src="${esc(img(p))}" alt="" loading="lazy" data-ed="${esc(p.id)}">
+        <div class="sti-m" data-ed="${esc(p.id)}" title="اضغط لتعديل الصنف"><b>${esc(p.name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</div>
+        <div class="sti-q"><b>${fq(p.stock)}</b> <small>${esc(p.unit || '')}</small><span>${stName[st]}</span></div>
+        <div class="sti-v"><small>قيمته عليك</small>${esc(money(Math.max(0, p.stock) * (+p.cost || 0)))}</div>
+        <div class="sti-a"><button class="btn ghost sm sti-in" data-in="${esc(p.id)}">+ وصل</button><button class="btn ghost sm" data-fix="${esc(p.id)}">عدّل</button></div>
+      </div>`; }).join('') : `<div class="card empty">ما في أصناف لسا.<br><button class="btn" id="stNew" style="margin-top:10px">+ ضيف أول صنف</button></div>`;
     if ($('#stNew')) $('#stNew').onclick = stockNewProd;
     if ($('#stScan')) $('#stScan').onclick = () => camScan(onScan);
   };
@@ -1280,8 +1286,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.7';
-const APP_LABEL = '1.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.8';
+const APP_LABEL = '1.2.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
