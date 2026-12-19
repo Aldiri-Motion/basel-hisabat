@@ -1282,8 +1282,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.8';
-const APP_LABEL = '1.0'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.2.9';
+const APP_LABEL = '1.0.1'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1629,14 +1629,14 @@ applyMode();
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (getTheme() === 'auto') { applyMode(); if ($('#thB')) $('#thB').innerHTML = themeIcon(); } }); } catch (e) {}
 function langCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
-  box.innerHTML = `<h2 data-notr>🌐 اللغة · Language</h2><div class="stF" style="grid-template-columns:repeat(2,1fr)" data-notr>${[['ar', 'العربية'], ['en', 'English']].map(([k, n]) => `<button type="button" class="${(window.LANG || 'ar') === k ? 'on' : ''}" data-lg="${k}">${n}</button>`).join('')}</div>`;
+  box.innerHTML = `<h2 data-notr>🌐 اللغة · Language</h2><div class="stF fit" style="grid-template-columns:repeat(2,minmax(0,1fr))" data-notr>${[['ar', 'العربية'], ['en', 'English']].map(([k, n]) => `<button type="button" class="${(window.LANG || 'ar') === k ? 'on' : ''}" data-lg="${k}">${n}</button>`).join('')}</div>`;
   box.onclick = e => { const b = e.target.closest('[data-lg]'); if (b && b.dataset.lg !== (window.LANG || 'ar')) window.setLang(b.dataset.lg); };
   $('#panel').appendChild(box);
 }
 function themeCard() {
   const t = getTheme();
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
-  box.innerHTML = `<h2>🌓 المظهر</h2><div class="stF" style="grid-template-columns:repeat(3,1fr)">${[['light', '☀️ نهاري'], ['dark', '🌙 ليلي'], ['auto', '📱 حسب الجوال']].map(([k, n]) => `<button type="button" class="${t === k ? 'on' : ''}" data-th="${k}">${n}</button>`).join('')}</div>`;
+  box.innerHTML = `<h2>🌓 المظهر</h2><div class="stF fit" style="grid-template-columns:repeat(3,minmax(0,1fr))">${[['light', '☀️ نهاري'], ['dark', '🌙 ليلي'], ['auto', '📱 تلقائي']].map(([k, n]) => `<button type="button" class="${t === k ? 'on' : ''}" data-th="${k}">${n}</button>`).join('')}</div>`;
   box.onclick = e => { const b = e.target.closest('[data-th]'); if (!b) return; setTheme(b.dataset.th); if ($('#thB')) $('#thB').innerHTML = themeIcon(); pSettings(); };
   $('#panel').appendChild(box);
 }
