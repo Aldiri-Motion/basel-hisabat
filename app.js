@@ -670,7 +670,7 @@ async function posPrint(r) {
   return true;
 }
 function invoiceReceipt(o) {
-  const per = o.items.map(i => [i.name, `${fq(i.qty)} ${i.unit || ''} × ${money(i.price)}`, money(i.price * i.qty)]);
+  const per = o.items.filter(i => +i.qty > 0).map(i => [i.name, `${fq(i.qty)} ${i.unit || ''} × ${money(i.price)}`, money(i.price * i.qty)]).concat(o.items.filter(i => +i.ret > 0).map(i => ['مرتجع: ' + i.name, `${fq(i.ret)} ${i.unit || ''}`, '']));
   const t = []; if (+o.discount) t.push(['خصم', '- ' + money(o.discount)]); t.push(['المجموع', money(o.total), true]);
   t.push(['الدفع', o.pay_method === 'debt' ? 'على الحساب' : o.pay_method === 'card' ? 'فيزا' : 'كاش']);
   return { title: S.set.business_name || '', sub: shopName(o.shop_id), meta: [['فاتورة', '#' + o.number], ['التاريخ', fdate(o.created_at)], ...(o.customer_name ? [['الزبون', o.customer_name]] : [])], items: per, totals: t, foot: o.status === 'cancelled' ? 'فاتورة ملغية' : 'شكرًا لزيارتكم' };
@@ -759,7 +759,7 @@ function invoiceImage(o) {
   showPaper({ title: 'فاتورة', no: '#' + o.number, date: fdate(o.created_at),
     meta: [['الزبون', o.customer_name && o.customer_name !== 'زبون المحل' ? o.customer_name : ''], ['الدفع', payName(o)], ['الحالة', o.status === 'cancelled' ? 'ملغية' : '']],
     cols: [{ t: 'الصنف', w: .46 }, { t: 'الكمية', w: .16, num: true }, { t: 'السعر', w: .18, num: true }, { t: 'المجموع', w: .20, num: true }],
-    rows: o.items.map(i => [i.name, fq(i.qty) + ' ' + (i.unit || ''), money(i.price), money(i.price * i.qty)]),
+    rows: o.items.filter(i => +i.qty > 0).map(i => [i.name, fq(i.qty) + ' ' + (i.unit || ''), money(i.price), money(i.price * i.qty)]).concat(o.items.filter(i => +i.ret > 0).map(i => ['مرتجع: ' + i.name, fq(i.ret) + ' ' + (i.unit || ''), money(i.price), '—'])),
     totals: [...(+o.discount ? [['خصم', '- ' + money(o.discount)]] : []), ['المجموع', money(o.total), true]],
     note: 'شكرًا لزيارتكم' }, 'فاتورة-' + o.number, o.phone);
 }
@@ -776,16 +776,40 @@ function statementImage(c) {
 }
 
 function invoice(o) {
-  const msg = `فاتورة #${o.number} - ${shopName(o.shop_id)}\n` + o.items.map(i => `• ${i.name} × ${fq(i.qty)} = ${money(i.price * i.qty)}`).join('\n') + (+o.discount ? `\nخصم: ${money(o.discount)}` : '') + `\nالمجموع: ${money(o.total)}`;
+  const msg = `فاتورة #${o.number} - ${shopName(o.shop_id)}\n` + o.items.filter(i => +i.qty > 0).map(i => `• ${i.name} × ${fq(i.qty)} = ${money(i.price * i.qty)}`).join('\n') + (+o.discount ? `\nخصم: ${money(o.discount)}` : '') + `\nالمجموع: ${money(o.total)}`;
   open(`<div class="inv"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:14px"><div><h2 style="font-size:22px">${esc(S.set.business_name)}</h2><div style="font-size:14px;color:#555">${esc(shopName(o.shop_id))}</div></div><div style="text-align:left;font-size:14px"><b>فاتورة #${esc(o.number)}</b><br>${esc(fdate(o.created_at))}</div></div>
     <div style="margin-bottom:10px;font-size:15px">${esc(o.customer_name)}${o.pay_method === 'debt' ? ' · <b>على الحساب</b>' : o.pay_method === 'card' ? ' · <b>مدفوعة بالفيزا</b>' : ''}${o.status === 'cancelled' ? ' · <b>ملغية</b>' : ''}</div>
     <table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>المجموع</th></tr></thead><tbody>
-    ${o.items.map(i => `<tr><td>${esc(i.name)}</td><td>${fq(i.qty)} ${esc(i.unit || '')}</td><td class="n">${esc(money(i.price))}</td><td class="n">${esc(money(i.price * i.qty))}</td></tr>`).join('')}
+    ${o.items.filter(i => +i.qty > 0).map(i => `<tr><td>${esc(i.name)}</td><td>${fq(i.qty)} ${esc(i.unit || '')}</td><td class="n">${esc(money(i.price))}</td><td class="n">${esc(money(i.price * i.qty))}</td></tr>`).join('')}
+    ${o.items.filter(i => +i.ret > 0).map(i => `<tr class="retr"><td>مرتجع: ${esc(i.name)}</td><td>${fq(i.ret)} ${esc(i.unit || '')}</td><td class="n">${esc(money(i.price))}</td><td class="n">—</td></tr>`).join('')}
     ${+o.discount ? `<tr><td colspan="3">خصم</td><td class="n">- ${esc(money(o.discount))}</td></tr>` : ''}
     <tr><td colspan="3"><b>المجموع</b></td><td class="n"><b>${esc(money(o.total))}</b></td></tr></tbody></table></div>
-    <div class="row" style="margin-top:14px"><button class="btn" id="pr">طباعة</button><button class="btn ghost" id="invImg">صورة الفاتورة</button>${o.phone ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(o.phone, msg))}">ابعتها للزبون عالواتس</a>` : ''}</div>`);
+    <div class="row" style="margin-top:14px"><button class="btn" id="pr">طباعة</button><button class="btn ghost" id="invImg">صورة الفاتورة</button>${o.status !== 'cancelled' && o.items.some(i => +i.qty > 0) ? '<button class="btn ghost" id="invRet">رجّع صنف</button>' : ''}${o.phone ? `<a class="btn ghost" target="_blank" rel="noopener" href="${esc(waLink(o.phone, msg))}">ابعتها للزبون عالواتس</a>` : ''}</div>`);
   $('#invImg').onclick = () => invoiceImage(o);
+  if ($('#invRet')) $('#invRet').onclick = () => returnForm(o);
   $('#pr').onclick = async () => { if (await posPrint(invoiceReceipt(o))) return; try { window.print(); } catch (e) { toast('الطباعة مش متاحة هون'); } };
+}
+
+/* ----- مرتجع: الزبون رجّع صنف أو أكتر من فاتورة ----- */
+function returnForm(o) {
+  const L = o.items.filter(i => +i.qty > 0), ratio = +o.subtotal > 0 ? +o.total / +o.subtotal : 1;
+  open(`<h2>مرتجع من فاتورة #${esc(o.number)}</h2><p class="muted" style="margin-top:0">اكتب كم رجّع الزبون من كل صنف. الكمية بترجع للبضاعة${o.pay_method === 'debt' ? ' وبينقص دينه' : ''}.</p>
+    <div class="ordl">${L.map((i, k) => `<label class="ordi" style="grid-template-columns:minmax(0,1fr) 84px auto"><span><b>${esc(i.name)}</b><small>انباع ${fq(i.qty)} ${esc(i.unit || '')} × ${esc(money(i.price))}</small></span><input type="number" inputmode="decimal" min="0" max="${+i.qty}" step="any" value="0" data-rq="${k}" aria-label="الكمية اللي رجعت"><em>${esc(i.unit || '')}</em></label>`).join('')}</div>
+    <div class="sum" style="margin-top:12px"><span>${o.pay_method === 'debt' ? 'بينقص من دين الزبون' : 'برجّعله'}</span><b class="price" id="rqT">${esc(money(0))}</b></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="rqGo">رجّع</button><button class="btn ghost" data-x>سكّر</button></div>`);
+  const vals = () => L.map((i, k) => ({ i, q: Math.min(+i.qty, Math.max(0, +$(`[data-rq="${k}"]`).value || 0)) }));
+  const sum = () => r2(Math.min(+o.total, vals().reduce((s, v) => s + v.i.price * v.q, 0) * ratio));
+  $('#mod').oninput = e => { if (e.target.closest('[data-rq]')) $('#rqT').textContent = money(sum()); };
+  $('#rqGo').onclick = async () => {
+    const its = vals().filter(v => v.q > 0).map(v => ({ product_id: v.i.product_id, qty: v.q }));
+    if (!its.length) return toast('اكتب كم رجّع من صنف واحد على الأقل');
+    const b = $('#rqGo'); b.disabled = true;
+    try {
+      const r = await DB.returnItems(o.id, its); close();
+      await refresh(); await loadData(); showTab();
+      toast(r.method === 'debt' ? `تمام ✓ نقص دين الزبون ${money(r.refund)}` : `تمام ✓ رجّع للزبون ${money(r.refund)}`);
+    } catch (err) { b.disabled = false; toast(err.message); }
+  };
 }
 
 /* ----- المدخلات والمخرجات ----- */
@@ -1325,7 +1349,9 @@ function alertsBar() {
 /* ===== تنزيل Excel ===== */
 async function xlsxLib() {
   if (window.XLSX) return window.XLSX;
-  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('ما قدرت أحمّل أداة الإكسل، تأكد من النت')); document.head.appendChild(s); });
+  // من نفس الموقع أول (محفوظة على الجهاز وبتشتغل بدون نت)، وإذا مش موجودة من jsdelivr
+  for (const src of ['xlsx.full.min.js', 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js']) { try { await loadJs(src); if (window.XLSX) break; } catch (e) {} }
+  if (!window.XLSX) throw new Error('ما قدرت أحمّل أداة الإكسل، تأكد من النت');
   return window.XLSX;
 }
 async function saveXlsx(file, sheets) {
@@ -1413,8 +1439,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.5.2';
-const APP_LABEL = '1.4.2'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.6.0';
+const APP_LABEL = '1.5'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -1495,8 +1521,12 @@ async function checkUpdate(manual) {
   }
   if (manual) toast('عندك آخر نسخة ✓');
 }
+function cacheTools() {
+  try { if (!window.caches || !navigator.onLine) return; caches.open('bayya3-shell').then(c => c.match('xlsx.full.min.js').then(hit => hit || c.add('xlsx.full.min.js'))).catch(() => {}); } catch (e) {}
+}
 function startUpdateChecks() {
   if (updTimer) return;
+  setTimeout(cacheTools, 8000);
   setTimeout(() => checkUpdate(false), 2500);
   updTimer = setInterval(() => checkUpdate(false), 15 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
@@ -1789,6 +1819,7 @@ function pSettings() {
   };
   subCard();
   logoCard();
+  passCard();
   backupCard();
   langCard();
   themeCard();
@@ -1944,6 +1975,24 @@ function signupForm() {
 const isNetErr = e => /failed to fetch|network|load failed/i.test(String(e && e.message || e));
 
 /* تفاصيل المشترك واشتراكه */
+/* تغيير كلمة السر من جوا الإعدادات */
+function passCard() {
+  if (!DB.LIVE) return;
+  const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginBottom = '14px';
+  box.innerHTML = `<details><summary style="cursor:pointer;font-weight:600;font-size:17px">كلمة السر</summary>
+    <form id="pwF" style="display:grid;gap:10px;margin-top:12px"><p class="muted" style="margin:0">${S.email ? 'حسابك: <bdi dir="ltr">' + esc(S.email) + '</bdi>' : ''}</p>
+      <div class="grid2"><label>كلمة السر الجديدة${pwBox('p1', 'new-password', 'minlength="8"')}</label><label>أعد كتابتها${pwBox('p2', 'new-password', 'minlength="8"')}</label></div>
+      <button class="btn">غيّر كلمة السر</button></form></details>`;
+  $('#panel').appendChild(box);
+  box.querySelector('#pwF').onsubmit = async e => {
+    e.preventDefault(); const f = e.target, a = f.p1.value, b = f.p2.value;
+    if (a.length < 8) return toast('كلمة السر لازم تكون ٨ حروف أو أكتر');
+    if (a !== b) return toast('الكلمتين مش زي بعض');
+    const bt = f.querySelector('.btn'); bt.disabled = true;
+    try { await DB.setPassword(a); f.reset(); toast('تغيّرت كلمة السر ✓'); } catch (err) { toast(/same|different/i.test(err.message) ? 'هاي نفس كلمة السر القديمة' : 'ما زبط: ' + err.message); }
+    bt.disabled = false;
+  };
+}
 function subCard() {
   const a = S.acct; if (!DB.LIVE || !a || !a.tenant) return;
   const life = a.plan === 'شراء كامل';

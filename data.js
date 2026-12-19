@@ -169,6 +169,25 @@ window.DB = (() => {
     if (!row.supplier) throw new Error('اكتب اسم المورد');
     d.purchases.push(row); save(); return row;
   }
+  function localReturn(id, its) {
+    const d = load(), o = d.orders.find(x => x.id === id);
+    if (!o) throw new Error('الفاتورة مش موجودة'); if (o.status === 'cancelled') throw new Error('الفاتورة ملغية');
+    let gross = 0;
+    for (const it of its || []) {
+      const q = r3(+it.qty || 0); if (q <= 0) continue;
+      const li = o.items.find(i => i.product_id === it.product_id); if (!li) throw new Error('الصنف مش بهاي الفاتورة');
+      if (q > +li.qty + 1e-9) throw new Error('بترجّع أكتر من اللي انباع');
+      li.qty = r3(li.qty - q); li.ret = r3((+li.ret || 0) + q);
+      const p = d.products.find(x => x.id === li.product_id); if (p) p.stock = r3(p.stock + q);
+      gross += li.price * q;
+    }
+    if (gross <= 0) throw new Error('اختار شو بدك ترجّع');
+    const ratio = o.subtotal > 0 ? o.total / o.subtotal : 1, refund = Math.min(o.total, r2(gross * ratio));
+    o.subtotal = Math.max(0, r2(o.subtotal - gross)); o.total = Math.max(0, r2(o.total - refund)); o.discount = Math.max(0, r2(o.subtotal - o.total));
+    if (o.items.reduce((s, i) => s + +i.qty, 0) <= 0) o.status = 'cancelled';
+    if (o.pay_method === 'debt') { const l = d.ledger.find(l => l.customer_id === o.customer_id && l.kind === 'debt' && l.note === 'فاتورة #' + o.number); if (l) { if (l.amount - refund <= 0.004) d.ledger = d.ledger.filter(x => x !== l); else l.amount = r2(l.amount - refund); } }
+    save(); return { refund, method: o.pay_method, number: o.number };
+  }
   function localCancel(id) {
     const d = load(), o = d.orders.find(x => x.id === id);
     if (!o || o.status === 'cancelled') return;
@@ -219,6 +238,10 @@ window.DB = (() => {
       Object.assign(load().settings, p); save(); return load().settings;
     },
     async posSale(p) { if (LIVE) return online(async () => chk(await sb.rpc('pos_sale', { p })), () => offPos(p)); return localPos(p); },
+    async returnItems(id, its) {
+      if (!LIVE) return localReturn(id, its);
+      return online(async () => chk(await sb.rpc('return_items', { oid: id, its })), () => { throw new Error('المرتجع بدو نت، جرّب لما يرجع النت'); });
+    },
     async cancelSale(id) {
       if (!LIVE) return localCancel(id);
       const Q = outbox(), i = Q.findIndex(o => o.op === 'rpc' && o.fn === 'pos_sale' && o.local === id);
