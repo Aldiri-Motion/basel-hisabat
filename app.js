@@ -454,9 +454,15 @@ function pSales() {
   $('#smode').onclick = e => { const b = e.target.closest('[data-sm]'); if (b) { S.salesMode = b.dataset.sm; pSales(); } };
   (S.salesMode === 'day' ? salesDay : salesPos)();
   const L = A.orders.filter(o => o.shop_id === S.shop).slice(0, 15);
-  $('#lastS').innerHTML = L.length ? '<div class="list">' + L.map(o => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">#${esc(o.number)} · ${o.status === 'cancelled' ? '<span class="badge">ملغية</span>' : esc(o.pay_method === 'debt' ? 'دين على ' + o.customer_name : o.pay_method === 'card' ? 'فيزا' : o.source === 'daily' ? 'مبيعات يوم' : 'كاش')}</div><div class="s">${esc(fdate(o.created_at))} · ${o.items.length} صنف · ربح ${esc(money(o.total - o.items.reduce((a, i) => a + (+i.cost || 0) * i.qty, 0)))}</div></div><b class="price">${esc(money(o.total))}</b><div class="row" style="gap:6px"><button class="btn ghost sm" data-inv="${esc(o.id)}">تفاصيل</button>${o.status === 'cancelled' ? '' : `<button class="btn ghost sm" data-cn="${esc(o.id)}">إلغاء</button>`}</div></div>`).join('') + '</div>' : '<p class="muted">لسا ما في مبيعات</p>';
+  $('#lastS').innerHTML = L.length ? '<div class="list">' + L.map(o => `<div class="it" style="grid-template-columns:minmax(0,1fr) auto auto"><div><div class="t">#${esc(o.number)} · ${o.status === 'cancelled' ? '<span class="badge">ملغية</span>' : esc(o.pay_method === 'debt' ? 'دين على ' + o.customer_name : o.pay_method === 'card' ? 'فيزا' : o.source === 'daily' ? 'مبيعات يوم' : 'كاش')}</div><div class="s">${esc(fdate(o.created_at))} · ${o.items.length} صنف · ربح ${esc(money(o.total - o.items.reduce((a, i) => a + (+i.cost || 0) * i.qty, 0)))}</div></div><b class="price">${esc(money(o.total))}</b><div class="row" style="gap:6px"><button class="btn ghost sm" data-inv="${esc(o.id)}">تفاصيل</button>${o.status === 'cancelled' ? '' : `<button class="btn ghost sm" data-cn="${esc(o.id)}">إلغاء</button>`}<button class="btn ghost sm delb" data-rm="${esc(o.id)}">حذف</button></div></div>`).join('') + '</div>' : '<p class="muted">لسا ما في مبيعات</p>';
   $('#lastS').onclick = async e => {
-    const i = e.target.closest('[data-inv]'), c = e.target.closest('[data-cn]');
+    const i = e.target.closest('[data-inv]'), c = e.target.closest('[data-cn]'), rm = e.target.closest('[data-rm]');
+    if (rm) { // حذف البيعة نهائيًا: إذا مش ملغية بنرجّع الكميات وبنشيل الدين أول
+      const o = A.orders.find(x => x.id === rm.dataset.rm); if (!o) return;
+      if (!await ask(`تحذف فاتورة #${o.number} نهائيًا؟ ${o.status === 'cancelled' ? '' : 'الكميات بترجع للبضاعة' + (o.pay_method === 'debt' ? ' والدين بينشال عن الزبون' : '') + '. '}ما بترجع.`, 'احذف')) return;
+      try { if (o.status !== 'cancelled') await DB.cancelSale(o.id); await DB.del('orders', o.id); await refresh(); await loadData(); pSales(); toast('انحذفت الفاتورة ✓'); } catch (err) { toast(err.message); }
+      return;
+    }
     if (i) invoice(A.orders.find(x => x.id === i.dataset.inv));
     if (c && await ask('تلغي هاي الفاتورة؟ الكميات بترجع للمخزون', 'ألغيها')) { try { await DB.cancelSale(c.dataset.cn); await refresh(); await loadData(); pSales(); toast('انلغت'); } catch (err) { toast(err.message); } }
   };
@@ -1299,8 +1305,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.4.2';
-const APP_LABEL = '1.2.5'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.4.3';
+const APP_LABEL = '1.2.6'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
