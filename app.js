@@ -1282,7 +1282,7 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.2.6';
+const APP_VER = '2.2.7';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
@@ -1369,14 +1369,10 @@ function startUpdateChecks() {
   updTimer = setInterval(() => checkUpdate(false), 15 * 60 * 1000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
 }
-async function aboutCard() {
+function aboutCard() {
   const box = document.createElement('div'); box.className = 'card'; box.style.maxWidth = '720px'; box.style.marginTop = '14px';
-  box.innerHTML = `<h2>ℹ️ عن بيّاع</h2><p>النسخة اللي عندك: <b>${esc(APP_VER)}</b></p><div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn ghost" id="vChk">شيّك على تحديثات</button><a class="btn" href="${supWa('مرحبا، بدي مساعدة ببيّاع' + (S.set.business_name ? '\nالمحل: ' + S.set.business_name : ''))}" target="_blank" rel="noopener" style="text-decoration:none">💬 تواصل معنا</a></div><div id="vLog" style="margin-top:10px"></div>`;
+  box.innerHTML = `<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h2 style="margin:0">الإصدار <bdi dir="ltr">${esc(APP_VER)}</bdi></h2><a class="btn" href="${supWa('مرحبا، عندي سؤال عن بيّاع')}" target="_blank" rel="noopener" style="text-decoration:none">💬 تواصل معنا</a></div>`;
   $('#panel').appendChild(box);
-  $('#vChk').onclick = () => checkUpdate(true);
-  const info = VERINFO || await fetchVer();
-  const cur = info && (info.log || []).filter(l => l.v === APP_VER);
-  if (cur && cur.length && $('#vLog')) $('#vLog').innerHTML = '<h3 style="margin:6px 0">شو الجديد بهاي النسخة</h3>' + notesHtml(cur);
 }
 
 /* ===== إشعارات الجوال ===== */
