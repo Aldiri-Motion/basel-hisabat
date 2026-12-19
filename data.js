@@ -26,6 +26,7 @@ window.DB = (() => {
   /* ===== البيع بدون نت =====
      كل إشي بيجي من السيرفر بنحفظ نسخة منه على الجهاز. إذا ما في نت: بنقرأ من النسخة،
      والعمليات (بيع، ديون، أصناف…) بتنحفظ بطابور على الجهاز وبترتفع لحالها أول ما يرجع النت */
+  const RECENT = { orders: 'created_at', entries: 'day', purchases: 'created_at' }, FULL = new Set(); // الجداول اللي بتكبر مع الوقت
   const OUTK = 'bayya3_outbox', CK = t => 'bayya3_c_' + t, UK = 'bayya3_user';
   const isNet = e => !navigator.onLine || /failed to fetch|networkerror|load failed|network request|fetch failed|err_internet|timed? ?out/i.test(String(e && e.message || e));
   const cGet = t => { try { return JSON.parse(localStorage.getItem(CK(t)) || 'null'); } catch (e) { return null; } };
@@ -182,7 +183,17 @@ window.DB = (() => {
       const [c, a] = ORDER[t];
       if (LIVE) {
         if (outbox().length && navigator.onLine) await sync(); // ارفع اللي ناطر قبل ما نجيب جديد
-        return online(async () => { const r = chk(await sb.from(t).select('*').order(c, { ascending: a })); cSet(t, r); return r; }, () => cGet(t) || [], cGet(t) ? 8000 : 0);
+        // على دفعات من 1000 (السيرفر ما بيرجّع أكتر بالمرة). الفواتير والمصاريف والمشتريات: آخر 400 يوم بس إلا إذا طلبنا الكل
+        const since = RECENT[t] && !FULL.has(t) ? new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10) : null;
+        return online(async () => {
+          const r = [];
+          for (let from = 0; ; from += 1000) {
+            let q = sb.from(t).select('*').order(c, { ascending: a }).order('id', { ascending: true }).range(from, from + 999);
+            if (since) q = q.gte(RECENT[t], since);
+            const part = chk(await q); r.push(...part); if (part.length < 1000) break;
+          }
+          cSet(t, r); return r;
+        }, () => cGet(t) || [], cGet(t) ? 12000 : 0);
       }
       return load()[t].slice().sort((x, y) => String(x[c]).localeCompare(String(y[c]), 'ar', { numeric: true }) * (a ? 1 : -1));
     },
@@ -253,6 +264,8 @@ window.DB = (() => {
     async vTenants() { return chk(await sb.rpc('v_tenants')) || []; },
     async vSave(p) { return chk(await sb.rpc('v_tenant_save', { p })); },
     async vExtend(tid, days) { return chk(await sb.rpc('v_tenant_extend', { tid, days })); },
+    async loadFull(t) { FULL.add(t); return this.all(t); }, // «كل الوقت»: هات القديم كمان
+    get hasFull() { return FULL.size > 0; },
     async vStatus(tid, st) { chk(await sb.rpc('v_tenant_status', { tid, st })); },
     async vRequests() { return chk(await sb.rpc('v_requests')) || []; },
     async vReqDone(rid) { chk(await sb.rpc('v_request_done', { rid })); },

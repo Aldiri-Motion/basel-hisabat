@@ -292,7 +292,13 @@ async function render() {
 }
 async function loadData() { [A.orders, A.entries, A.custs, A.ledger, A.purch, A.creds, A.cledger, A.cheques] = await Promise.all(['orders', 'entries', 'customers', 'ledger', 'purchases', 'creditors', 'cred_ledger', 'cheques'].map(t => DB.all(t).catch(() => []))); }
 const periodChips = () => `<div class="chips" style="margin-bottom:14px" id="perC">${PERIODS.map(([k, n]) => `<button class="chip ${S.period === k ? 'on' : ''}" data-per="${k}">${n}</button>`).join('')}</div>`;
-const bindPeriod = fn => { $('#perC').onclick = e => { const b = e.target.closest('[data-per]'); if (b) { S.period = b.dataset.per; fn(); } }; };
+const bindPeriod = fn => { $('#perC').onclick = async e => { const b = e.target.closest('[data-per]'); if (!b) return; S.period = b.dataset.per; if (S.period === 'all') await loadAllTime(); fn(); }; };
+/* «كل الوقت»: أول مرة بنجيب الفواتير والمصاريف والمشتريات القديمة (عادةً بنجيب آخر 400 يوم بس عشان يضل سريع) */
+async function loadAllTime() {
+  if (!DB.LIVE || DB.hasFull) return;
+  toast('لحظة، عم نجيب كل الفواتير القديمة…');
+  try { [A.orders, A.entries, A.purch] = await Promise.all(['orders', 'entries', 'purchases'].map(t => DB.loadFull(t))); } catch (e) {}
+}
 
 /* ----- الحسابات ----- */
 function pHome() {
@@ -1274,8 +1280,8 @@ function backupNow() {
    كل ما نرفع نسخة جديدة: منرفع رقم APP_VER هون ومنضيف ملاحظاتها بأول version.json.
    التطبيق بيشيّك على version.json لما يفتح، وكل ربع ساعة، ولما يرجع للشاشة.
    التحديث بس بيجيب ملفات التطبيق الجديدة — البيانات (السيرفر وذاكرة الجهاز) ما بتنلمس. */
-const APP_VER = '2.3.5';
-const APP_LABEL = '1.1.3'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
+const APP_VER = '2.3.6';
+const APP_LABEL = '1.1.4'; // الرقم اللي بيشوفه المشترك (APP_VER داخلي للمقارنة بس)
 const vLabel = info => (info && (info.label || info.version)) || '';
 const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d > 0 ? 1 : -1; } return 0; };
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
